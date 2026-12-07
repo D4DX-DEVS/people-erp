@@ -5,6 +5,7 @@ const notificationService = require('../services/notificationService');
 const { getApplicationStagesFromScheme } = require('./applicationController');
 const { calculateApplicationScore } = require('../utils/scoringEngine');
 const { applyAutoSums } = require('../utils/autoSum');
+const { isApplicationNumberConflict, saveWithUniqueApplicationNumber } = require('../utils/applicationNumberGenerator');
 const { buildFranchiseReadFilter, buildFranchiseMatchStage, getWriteFranchiseId } = require('../utils/franchiseFilterHelper');
 
 class BeneficiaryApplicationController {
@@ -1326,11 +1327,6 @@ class BeneficiaryApplicationController {
         return ResponseHelper.error(res, 'A renewal application is already in progress', 400);
       }
 
-      // Generate application number
-      const applicationCount = await Application.countDocuments({ franchise: req.franchiseId });
-      const year = new Date().getFullYear();
-      const applicationNumber = `APP${year}${String(applicationCount + 1).padStart(6, '0')}`;
-
       // Calculate new renewal number
       const renewalNumber = (parentApplication.renewalNumber || 0) + 1;
 
@@ -1348,9 +1344,8 @@ class BeneficiaryApplicationController {
         : null;
       const requestedAmount = parsedAmount || parentApplication.requestedAmount || scheme.benefits?.amount || 0;
 
-      // Create renewal application
+      // Create renewal application (number assigned at save time from the atomic counter)
       const renewalApplication = new Application({
-        applicationNumber,
         beneficiary: beneficiary._id,
         scheme: scheme._id,
         franchise: req.franchiseId,
@@ -1392,13 +1387,16 @@ class BeneficiaryApplicationController {
         renewalApplication.renewalStatus = 'not_applicable'; // Will be set when approved
       }
 
-      await renewalApplication.save();
+      await saveWithUniqueApplicationNumber(renewalApplication, {
+        franchiseId: req.franchiseId,
+        ApplicationModel: Application
+      });
 
       // Mark parent application as renewed
       parentApplication.renewalStatus = 'renewed';
       await parentApplication.save();
 
-      console.log(`✅ Renewal application ${applicationNumber} created (renewal #${renewalNumber}) for parent ${parentApplication.applicationNumber}`);
+      console.log(`✅ Renewal application ${renewalApplication.applicationNumber} created (renewal #${renewalNumber}) for parent ${parentApplication.applicationNumber}`);
 
       return ResponseHelper.success(res, {
         application: {
@@ -1413,6 +1411,9 @@ class BeneficiaryApplicationController {
       }, `Renewal application submitted successfully${!requiresReapproval ? ' (auto-approved)' : ''}`);
     } catch (error) {
       console.error('❌ Submit Renewal Error:', error);
+      if (isApplicationNumberConflict(error)) {
+        return ResponseHelper.error(res, 'Could not submit your renewal because of an application number conflict. Please try again in a moment.', 409);
+      }
       return ResponseHelper.error(res, error.message, 500);
     }
   }
@@ -1522,14 +1523,9 @@ class BeneficiaryApplicationController {
         return ResponseHelper.error(res, 'You have already applied for this scheme', 400);
       }
 
-      // Generate application number
-      const applicationCount = await Application.countDocuments({ franchise: req.franchiseId });
-      const year = new Date().getFullYear();
-      const applicationNumber = `APP${year}${String(applicationCount + 1).padStart(6, '0')}`;
-
-      // Create new draft
+      // Create new draft. The application number is assigned at save time from the
+      // atomic per-franchise counter (countDocuments()+1 collided once any app was deleted).
       const draft = new Application({
-        applicationNumber,
         beneficiary: beneficiary._id,
         scheme: schemeId,
         franchise: req.franchiseId,
@@ -1551,13 +1547,16 @@ class BeneficiaryApplicationController {
         }
       });
 
-      await draft.save();
+      await saveWithUniqueApplicationNumber(draft, {
+        franchiseId: req.franchiseId,
+        ApplicationModel: Application
+      });
 
       // Add to beneficiary's applications array
       beneficiary.applications.push(draft._id);
       await beneficiary.save();
 
-      console.log('📝 Draft saved:', applicationNumber);
+      console.log('📝 Draft saved:', draft.applicationNumber);
 
       return ResponseHelper.success(res, {
         draft: {
@@ -1569,6 +1568,9 @@ class BeneficiaryApplicationController {
 
     } catch (error) {
       console.error('❌ Save Draft Error:', error);
+      if (isApplicationNumberConflict(error)) {
+        return ResponseHelper.error(res, 'Could not save your draft because of an application number conflict. Please try again in a moment.', 409);
+      }
       return ResponseHelper.error(res, error.message, 500);
     }
   }

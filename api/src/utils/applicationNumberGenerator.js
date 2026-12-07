@@ -88,4 +88,25 @@ async function seedCounterIfNeeded({ Application, counterKey, prefix, franchiseF
   }
 }
 
-module.exports = { generateApplicationNumber };
+/** True when `err` is a duplicate-key error on the applicationNumber index. */
+function isApplicationNumberConflict(err) {
+  return !!(err && err.code === 11000 && err.keyPattern && err.keyPattern.applicationNumber);
+}
+
+/**
+ * Assign a fresh application number to a new Application document and save it,
+ * regenerating the number if the insert still hits a duplicate key.
+ * Throws the last duplicate-key error if every attempt collides.
+ */
+async function saveWithUniqueApplicationNumber(doc, { franchiseId = null, ApplicationModel, maxAttempts = 3 } = {}) {
+  for (let attempt = 1; ; attempt++) {
+    doc.applicationNumber = await generateApplicationNumber({ franchiseId, ApplicationModel });
+    try {
+      return await doc.save();
+    } catch (err) {
+      if (!isApplicationNumberConflict(err) || attempt >= maxAttempts) throw err;
+    }
+  }
+}
+
+module.exports = { generateApplicationNumber, isApplicationNumberConflict, saveWithUniqueApplicationNumber };
