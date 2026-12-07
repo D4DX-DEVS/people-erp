@@ -167,13 +167,15 @@ const websiteSettingsSchema = new mongoose.Schema({
     paymentLink: { type: String, default: '' },
     qrImageUrl: { type: String, default: '' },
     qrImageKey: { type: String, default: '' },
-    // Fundraising goal: a progress bar in the home page's donate card. Progress
-    // counts online (Easebuzz) donations confirmed by the gateway, made on or
-    // after goalStartDate (null = all of them). See easebuzzController.getGoal.
+    // Fundraising goal / campaign: the progress bar in the home page's donate
+    // card and on the /donate page. Progress counts online (Easebuzz) donations
+    // confirmed by the gateway between goalStartDate and the end of goalEndDate
+    // (null = open on that side). See services/donationCampaignService.js.
     goalEnabled: { type: Boolean, default: false },
     goalAmount: { type: Number, default: 0, min: 0 },
     goalTitle: { type: String, default: '', trim: true, maxlength: 120 },
-    goalStartDate: { type: Date, default: null }
+    goalStartDate: { type: Date, default: null },
+    goalEndDate: { type: Date, default: null }
   },
 
   // Welcome popup shown when the site opens. Every field is optional.

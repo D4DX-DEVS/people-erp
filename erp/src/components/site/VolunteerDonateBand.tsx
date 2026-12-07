@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { Link } from "react-router-dom";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowRight, Heart, HandHeart, ShieldCheck, Sprout, Users } from "lucide-react";
@@ -43,6 +44,8 @@ interface VolunteerDonateBandProps {
   goal?: DonationGoalProgress | null;
   /** Online checkout (Easebuzz). When set, "Donate Now" opens it with the picked amount. */
   onDonate?: (amount: number | null) => void;
+  /** The full donation page (campaign details, supporters); shows a "View More" button. */
+  viewMoreHref?: string;
   onVolunteer: () => void;
   volunteer?: BandColumn;
   donate?: BandColumn;
@@ -117,7 +120,7 @@ function GoalProgress({ goal, customText }: { goal: DonationGoalProgress; custom
   );
 }
 
-export function VolunteerDonateBand({ heading, description, paymentLink, goal, onDonate, onVolunteer, volunteer, donate }: VolunteerDonateBandProps) {
+export function VolunteerDonateBand({ heading, description, paymentLink, goal, onDonate, viewMoreHref, onVolunteer, volunteer, donate }: VolunteerDonateBandProps) {
   const bandRef = useRef<HTMLDivElement>(null);
 
   // Scroll-linked widen: the band arrives slightly narrowed and expands to
@@ -320,6 +323,23 @@ export function VolunteerDonateBand({ heading, description, paymentLink, goal, o
           {effective ? `Donate ${formatINR(effective)} Now` : "Donate Now"}
           <ArrowRight className="ml-2 h-5 w-5" />
         </Button>
+
+        {viewMoreHref && (
+          <Button
+            asChild
+            size="lg"
+            variant="outline"
+            className={cn(
+              "mt-2.5 w-full rounded-xl border bg-transparent py-5 text-sm font-bold hover:bg-white/10",
+              dCustomText ? "border-current/50 text-inherit hover:text-inherit" : "border-white/50 text-white hover:text-white",
+            )}
+          >
+            <Link to={viewMoreHref}>
+              View More
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Link>
+          </Button>
+        )}
 
         {/* Three across only from `sm`: on a phone each column was under 90px,
             which broke "Transactions" mid-word against the divider. */}

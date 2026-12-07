@@ -34,6 +34,7 @@ import { AnimatedTitle } from "@/components/site/AnimatedTitle";
 import { SchemesStack } from "@/components/site/SchemesStack";
 import { AssociatesMarquee } from "@/components/site/AssociatesMarquee";
 import { VolunteerDonateBand } from "@/components/site/VolunteerDonateBand";
+import { DONATE_PAGE_PATH } from "@/types/donatePage";
 import { TestimonialsList } from "@/components/site/Testimonials";
 import { resolveDonationDefaults } from "@/config/donationDefaults";
 import { iconBadgeStyle, colorValue, colorTint, isDarkColor } from "@/lib/siteColors";
@@ -518,9 +519,12 @@ export default function SiteHome() {
               title: donationGoal.title,
               target: donationGoal.target,
               raised: donationGoal.raised ?? 0,
-              donations: donationGoal.donations ?? 0,
+              // `raised` includes offline amounts the admin added; the count is
+              // online payments only, so it is left out rather than mislead.
+              donations: donationGoal.manualRaised ? 0 : donationGoal.donations ?? 0,
             } : null}
             onDonate={onlineDonations ? (amount) => { setDonateAmount(amount); setDonateOpen(true); } : undefined}
+            viewMoreHref={DONATE_PAGE_PATH}
             onVolunteer={() => setVolunteerOpen(true)}
             volunteer={{
               eyebrow: donation.volunteerEyebrow,

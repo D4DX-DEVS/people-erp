@@ -544,6 +544,12 @@ html.compact-ui table {
   min-height: 320px; /* match card height so the switch does not jump */
   animation: skeleton-pulse 1.4s ease-in-out infinite;
 }
+/* Light sweeping across the /donate progress bar while a campaign is live */
+@keyframes campaign-sheen {
+  from { background-position: 200% 0; }
+  to { background-position: -100% 0; }
+}
+
 @keyframes skeleton-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.55; }

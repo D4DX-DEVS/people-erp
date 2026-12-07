@@ -20,6 +20,7 @@ import PrivacyPolicy from "./pages/site/PrivacyPolicy";
 import TermsAndConditions from "./pages/site/TermsAndConditions";
 import RefundPolicy from "./pages/site/RefundPolicy";
 import DonationStatus from "./pages/site/DonationStatus";
+import DonatePage from "./pages/site/DonatePage";
 import SitePageView from "./pages/site/SitePageView";
 import NewsListPage from "./pages/site/NewsListPage";
 import NewsDetailPage from "./pages/site/NewsDetailPage";
@@ -122,6 +123,7 @@ import WebsitePageBuilder from "./pages/WebsitePageBuilder";
 import WebsiteProjectPages from "./pages/WebsiteProjectPages";
 import WebsiteSchemePages from "./pages/WebsiteSchemePages";
 import WebsiteSchemePageBuilder from "./pages/WebsiteSchemePageBuilder";
+import WebsiteDonatePageBuilder from "./pages/WebsiteDonatePageBuilder";
 import WebsiteProjectPageBuilder from "./pages/WebsiteProjectPageBuilder";
 import FormBuilder from "./pages/FormBuilder";
 import ApplicationConsolidation from "./pages/ApplicationConsolidation";
@@ -169,6 +171,7 @@ const App = () => (
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
             <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
             <Route path="/refund-and-cancellation-policy" element={<RefundPolicy />} />
+            <Route path="/donate" element={<DonatePage />} />
             <Route path="/donate/status" element={<DonationStatus />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/login" element={<Login />} />
@@ -277,6 +280,7 @@ const App = () => (
             <Route path="/website-project-pages/:projectId" element={<AuthGuard><Layout><WebsiteProjectPageBuilder /></Layout></AuthGuard>} />
             <Route path="/website-scheme-pages" element={<AuthGuard><Layout><WebsiteSchemePages /></Layout></AuthGuard>} />
             <Route path="/website-scheme-pages/:schemeId" element={<AuthGuard><Layout><WebsiteSchemePageBuilder /></Layout></AuthGuard>} />
+            <Route path="/website-donate-page" element={<AuthGuard><Layout><WebsiteDonatePageBuilder /></Layout></AuthGuard>} />
             <Route path="/banners" element={<AuthGuard><Layout><Banners /></Layout></AuthGuard>} />
             <Route path="/news-events" element={<AuthGuard><Layout><NewsEvents /></Layout></AuthGuard>} />
             <Route path="/brochures" element={<AuthGuard><Layout><Brochures /></Layout></AuthGuard>} />

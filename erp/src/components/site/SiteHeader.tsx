@@ -12,7 +12,7 @@ import { useConfig } from "@/contexts/ConfigContext";
 import { usePublicPages } from "@/hooks/useSitePages";
 import { useSiteData } from "@/hooks/useSiteData";
 import {
-  resolveNavigation, isActiveTarget, DONATE_SECTION,
+  resolveNavigation, isActiveTarget, DONATE_PAGE,
   type NavigationSettings, type NavItem, type NavLink, type NavButton,
 } from "@/types/siteNavigation";
 import { SiteTheme } from "@/components/site/SiteTheme";
@@ -70,9 +70,9 @@ function fallbackButtonIcon(b: NavButton): LucideIcon | undefined {
 const HOME_LINK: NavLink = { label: "Home", kind: "home", target: "/" };
 const LOGIN_LINK: NavLink = { label: "Login", kind: "builtin", target: "/login" };
 // The mobile bar always offers a way to give, even when the admin configured no
-// Donate button: the home page's donation band carries the online checkout, QR
-// and bank details.
-const DONATE_SECTION_LINK: NavLink = { label: "Donate", kind: "section", target: DONATE_SECTION };
+// Donate button: the donation page carries the online checkout, the campaign's
+// progress and the bank details.
+const DONATE_PAGE_LINK: NavLink = { label: "Donate", kind: "builtin", target: DONATE_PAGE };
 
 /**
  * The synthetic dropdown that carries the menu's tail below `xl`.
@@ -182,7 +182,7 @@ export function SiteHeader({ navigation: navigationProp, preview = false }: Site
   const loginButton = buttons.find(
     (b) => b.kind !== "donate" && (b.target || "").toLowerCase().includes("login"),
   );
-  const donateAction = donateButton ?? DONATE_SECTION_LINK;
+  const donateAction = donateButton ?? DONATE_PAGE_LINK;
 
   const socials = useMemo(() => {
     const s = settings?.socialMedia || {};

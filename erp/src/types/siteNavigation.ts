@@ -2,6 +2,7 @@
 // (stored as WebsiteSettings.navigation in the API).
 import type { SitePageSummary } from "@/types/sitePage";
 import { isInAppTarget, localiseTarget } from "@/lib/siteNav";
+import { DONATE_PAGE_PATH } from "@/types/donatePage";
 
 export type NavLinkKind = "home" | "section" | "builtin" | "page" | "donate" | "custom";
 
@@ -9,7 +10,7 @@ export interface NavLink {
   _id?: string;
   label: string;
   kind: NavLinkKind;
-  /** Path, "/#anchor" or full URL. Empty for `donate` (always the home donation section, see DONATE_SECTION). */
+  /** Path, "/#anchor" or full URL. Empty for `donate` (always the donation page, see DONATE_PAGE). */
   target: string;
   openInNewTab?: boolean;
   visible?: boolean;
@@ -76,6 +77,7 @@ export const DESTINATION_GROUPS: Array<{ label: string; options: NavDestination[
   {
     label: "Website pages",
     options: [
+      { value: "/donate", kind: "builtin", label: "Donation page (online payment & campaign progress)", short: "Donate" },
       { value: "/projects-hub", kind: "builtin", label: "All projects", short: "Projects" },
       { value: "/news", kind: "builtin", label: "News & events", short: "News" },
       { value: "/gallery", kind: "builtin", label: "Photo gallery", short: "Gallery" },
@@ -207,12 +209,17 @@ export function normalizeNavigation(raw?: Partial<NavigationSettings> | null): N
 }
 
 /**
- * Where a `donate` link goes: the home page's donation band, which carries the
- * online checkout, the QR and the bank details. It used to be the payment link
- * from Donation settings, but that is usually a `upi:` link, which only opens
- * on a phone with a UPI app and does nothing in a desktop browser.
+ * The home page's donation band (online checkout, QR, bank details). Still a
+ * menu destination of its own, and where a `upi:` payment link falls back to
+ * (it only opens on a phone with a UPI app, never in a desktop browser).
  */
 export const DONATE_SECTION = "/#donate";
+/**
+ * Where a `donate` link goes: the /donate page — online checkout, the campaign's
+ * progress, supporters and bank details. (It was the home donation band before
+ * that page existed; if the page is switched to draft it points visitors there.)
+ */
+export const DONATE_PAGE = DONATE_PAGE_PATH;
 
 /** A link can be shown when it is visible, labelled, and has somewhere to go. */
 export function isRenderable(link: NavLink): boolean {
@@ -223,8 +230,8 @@ export function isRenderable(link: NavLink): boolean {
 /**
  * Does this link open another page of the website, so that "open in a new tab"
  * has no business applying to it? True for routes and anchors, and for a pasted
- * web address of one of the site's own pages, and for the donate link (the home
- * donation section); false for external sites, mailto: and tel: links.
+ * web address of one of the site's own pages, and for the donate link (the
+ * donation page); false for external sites, mailto: and tel: links.
  */
 export function staysOnSite(link: NavLink, pages: Array<Pick<SitePageSummary, "slug">> = []): boolean {
   if (link.kind === "donate") return true;
@@ -246,7 +253,7 @@ export function resolveNavigation(stored: NavigationSettings | undefined, pages:
 
   const slugs = pages.map((p) => p.slug.toLowerCase());
   const onSite = <T extends NavLink>(link: T): T => {
-    if (link.kind === "donate") return { ...link, target: DONATE_SECTION, openInNewTab: false };
+    if (link.kind === "donate") return { ...link, target: DONATE_PAGE, openInNewTab: false };
     const target = link.target ? localiseTarget(link.target, slugs) : link.target;
     const inPlace = isInAppTarget(target);
     return { ...link, target, openInNewTab: inPlace ? false : link.openInNewTab };

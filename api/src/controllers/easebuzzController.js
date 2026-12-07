@@ -7,6 +7,7 @@ const PDFReceiptService = require('../services/pdfReceiptService');
 const ResponseHelper = require('../utils/responseHelper');
 const { isAllowedOrigin } = require('../utils/allowedOrigin');
 const config = require('../config/environment');
+const { campaignFromSettings, campaignTotals } = require('../services/donationCampaignService');
 
 // Statuses that will not change again on their own — the status page stops
 // asking Easebuzz once a transaction reaches one of these.
@@ -86,6 +87,7 @@ async function recordDonation(txn) {
       status: 'completed',
       anonymousDonor: { name: txn.donor.name, email: txn.donor.email, phone: txn.donor.phone },
       ...(txn.donor.pan && { tax: { panRequired: true, panNumber: txn.donor.pan } }),
+      ...(txn.donor.anonymous && { preferences: { isAnonymous: true } }),
       paymentDetails: {
         online: {
           gateway: 'easebuzz',
@@ -140,36 +142,26 @@ exports.getConfig = (req, res) => {
 
 /**
  * GET /api/easebuzz/goal — public: the fundraising goal set under Website
- * Settings → Donation, and how much the gateway has raised towards it.
- * Counts only completed Easebuzz donations (a Donation exists only once the
- * gateway confirmed the payment), so the bar moves with each successful payment.
+ * Settings → Donation (or the Donation Page builder), and how much the gateway
+ * has raised towards it inside the campaign dates. Counts only completed
+ * Easebuzz donations, so the bar moves with each successful payment.
  */
 exports.getGoal = async (req, res) => {
   try {
     if (!req.franchiseId) return ResponseHelper.success(res, { enabled: false });
     const site = await WebsiteSettings.findOne({ franchise: req.franchiseId }).select('donation').lean();
-    const d = site?.donation || {};
-    const target = Number(d.goalAmount) || 0;
-    if (!d.goalEnabled || target <= 0) return ResponseHelper.success(res, { enabled: false });
+    const campaign = campaignFromSettings(site?.donation);
+    if (!campaign.goalEnabled || campaign.target <= 0) return ResponseHelper.success(res, { enabled: false });
 
-    const [totals] = await Donation.aggregate([
-      {
-        $match: {
-          franchise: req.franchiseId,
-          'paymentDetails.online.gateway': 'easebuzz',
-          status: 'completed',
-          ...(d.goalStartDate && { createdAt: { $gte: new Date(d.goalStartDate) } }),
-        },
-      },
-      { $group: { _id: null, raised: { $sum: '$amount' }, count: { $sum: 1 } } },
-    ]);
-
+    const totals = await campaignTotals(req.franchiseId, campaign);
     return ResponseHelper.success(res, {
       enabled: true,
-      title: d.goalTitle || '',
-      target,
-      raised: totals?.raised || 0,
-      donations: totals?.count || 0,
+      title: campaign.title,
+      target: campaign.target,
+      raised: totals.raised,
+      onlineRaised: totals.onlineRaised,
+      manualRaised: totals.manualRaised,
+      donations: totals.donations,
     });
   } catch (error) {
     console.error('[easebuzz] goal error:', error);
@@ -188,6 +180,8 @@ exports.initiate = async (req, res) => {
     const name = cleanName(req.body.name);
     const email = String(req.body.email || '').trim().toLowerCase();
     const phone = String(req.body.phone || '').replace(/[\s()-]/g, '');
+    // Donor asked to stay off the public donors list on /donate
+    const anonymous = req.body.anonymous === true || req.body.anonymous === 'true';
     const panRequired = amount > PAN_THRESHOLD;
     const pan = panRequired ? String(req.body.pan || '').replace(/\s/g, '').toUpperCase() : undefined;
 
@@ -211,7 +205,7 @@ exports.initiate = async (req, res) => {
     const txn = await EasebuzzTransaction.create({
       txnid,
       amount,
-      donor: { name, email, phone, pan },
+      donor: { name, email, phone, pan, anonymous },
       returnUrl: returnUrlFor(req),
       ipAddress: req.ip,
       userAgent: req.get('user-agent'),

@@ -141,8 +141,8 @@ export default function WebsiteSettings() {
     // The two columns of the home page's Volunteer + Donate band
     donateEyebrow: "", donateBackgroundColor: "", donateTextColor: "",
     volunteerEyebrow: "", volunteerTitle: "", volunteerDescription: "", volunteerBackgroundColor: "", volunteerTextColor: "",
-    // Fundraising goal progress bar. goalStartDate is a local yyyy-mm-dd.
-    goalEnabled: false, goalAmount: "", goalTitle: "", goalStartDate: "",
+    // Fundraising goal progress bar. goalStartDate/goalEndDate are local yyyy-mm-dd.
+    goalEnabled: false, goalAmount: "", goalTitle: "", goalStartDate: "", goalEndDate: "",
   });
   // SEO
   const [seo, setSeo] = useState({ title: "", description: "", keywords: "" });
@@ -214,6 +214,7 @@ export default function WebsiteSettings() {
           goalAmount: settings.donation?.goalAmount ? String(settings.donation.goalAmount) : "",
           goalTitle: settings.donation?.goalTitle || "",
           goalStartDate: toLocalDateInput(settings.donation?.goalStartDate),
+          goalEndDate: toLocalDateInput(settings.donation?.goalEndDate),
         });
         setSeo({
           title: settings.seo?.title || "",
@@ -237,6 +238,10 @@ export default function WebsiteSettings() {
   const handleSave = async () => {
     if (donation.goalEnabled && !(Number(donation.goalAmount) > 0)) {
       toast({ title: "Goal amount needed", description: "Enter the fundraising goal amount, or turn the progress bar off.", variant: "destructive" });
+      return;
+    }
+    if (donation.goalStartDate && donation.goalEndDate && donation.goalEndDate < donation.goalStartDate) {
+      toast({ title: "Check the campaign dates", description: "The end date is before the start date.", variant: "destructive" });
       return;
     }
     try {
@@ -270,6 +275,8 @@ export default function WebsiteSettings() {
           goalAmount: Number(donation.goalAmount) || 0,
           // Local midnight, so a donation made early on the start day still counts
           goalStartDate: donation.goalStartDate ? new Date(`${donation.goalStartDate}T00:00:00`).toISOString() : null,
+          // Also local midnight; the API counts the whole end day
+          goalEndDate: donation.goalEndDate ? new Date(`${donation.goalEndDate}T00:00:00`).toISOString() : null,
         },
         seo: {
           ...seo,
@@ -1126,7 +1133,7 @@ export default function WebsiteSettings() {
             <p className="text-xs text-muted-foreground">
               The bar fills with online donations paid through the payment gateway (Easebuzz) — it updates after each successful payment. Bank transfers and cash entered in the ERP are not counted.
             </p>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               <div className="space-y-2"><Label>Goal amount (₹)</Label>
                 <Input type="number" min={1} inputMode="numeric" value={donation.goalAmount} onChange={(e) => setDonation({ ...donation, goalAmount: e.target.value })} disabled={!canEdit} placeholder="10000000" />
                 {Number(donation.goalAmount) > 0 && (
@@ -1139,7 +1146,12 @@ export default function WebsiteSettings() {
                 <Input type="date" value={donation.goalStartDate} onChange={(e) => setDonation({ ...donation, goalStartDate: e.target.value })} disabled={!canEdit} />
                 <p className="text-xs text-muted-foreground">Empty = every gateway donation so far.</p>
               </div>
+              <div className="space-y-2"><Label>Campaign ends on (optional)</Label>
+                <Input type="date" value={donation.goalEndDate} min={donation.goalStartDate || undefined} onChange={(e) => setDonation({ ...donation, goalEndDate: e.target.value })} disabled={!canEdit} />
+                <p className="text-xs text-muted-foreground">Empty = no end date. Shown as days left on the Donation Page.</p>
+              </div>
             </div>
+            <p className="text-xs text-muted-foreground">The same campaign drives the Donation Page (/donate) — Website → Donation Page has the full set of options.</p>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2"><Label>Account Name</Label>

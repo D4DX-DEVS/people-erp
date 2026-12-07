@@ -16,6 +16,9 @@ const easebuzzTransactionSchema = new mongoose.Schema({
     phone: { type: String, required: true },
     // Collected only for gifts above PAN_THRESHOLD (see easebuzzController)
     pan: { type: String, uppercase: true, trim: true },
+    // Keep the name off the public donors list (/donate); copied to
+    // Donation.preferences.isAnonymous on success.
+    anonymous: { type: Boolean, default: false },
   },
 
   // Easebuzz status as reported: initiated, pending, success, failure,

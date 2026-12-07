@@ -224,6 +224,7 @@ app.use('/api/volunteers', volunteerRoutes);
 app.use('/api/site-pages', sitePageRoutes);
 app.use('/api/project-pages', projectPageRoutes);
 app.use('/api/scheme-pages', schemePageRoutes);
+app.use('/api/donate-page', require('./routes/donatePageRoutes'));
 
 // Application Configuration Routes
 app.use('/api/config', applicationConfigRoutes);

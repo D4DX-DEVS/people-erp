@@ -474,6 +474,13 @@ export const menuCategories: MenuCategory[] = [
         keywords: ["scheme page", "scheme detail", "schemes", "page builder", "learn more"],
       },
       {
+        to: "/website-donate-page",
+        icon: HeartHandshake,
+        label: "Donation Page",
+        permissions: ["website.read"],
+        keywords: ["donate", "donation page", "payment page", "campaign", "fundraising", "goal", "progress", "donors"],
+      },
+      {
         to: "/banners",
         icon: ImageIcon,
         label: "Banners",

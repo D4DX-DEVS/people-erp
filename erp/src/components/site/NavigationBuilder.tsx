@@ -53,7 +53,7 @@ const emptyLink = (): NavLink => ({ label: "", kind: "custom", target: "", visib
 
 /** Friendly one-liner for a collapsed row: where the link goes. */
 function describeTarget(link: NavLink, pages: AdminPage[]): string {
-  if (link.kind === "donate") return "Donation section";
+  if (link.kind === "donate") return "Donation page";
   const page = pages.find((p) => pageTarget(p.slug) === link.target);
   if (page) return page.title;
   const dest = findDestination(link.target);
@@ -659,7 +659,7 @@ function LinkPicker({ link, pages, disabled, allowDonate = false, onChange }: Li
           )}
           <SelectGroup>
             <SelectLabel>Other</SelectLabel>
-            {allowDonate && <SelectItem value={DONATE}>Donate (home donation section)</SelectItem>}
+            {allowDonate && <SelectItem value={DONATE}>Donate (donation page)</SelectItem>}
             <SelectItem value={CUSTOM}>Custom URL…</SelectItem>
           </SelectGroup>
         </SelectContent>
@@ -679,7 +679,7 @@ function LinkPicker({ link, pages, disabled, allowDonate = false, onChange }: Li
         </p>
       )}
       {selected === DONATE && (
-        <p className="text-xs text-muted-foreground">Scrolls to the donation section on the home page, with online payment, QR and bank details.</p>
+        <p className="text-xs text-muted-foreground">Opens the donation page (/donate), with online payment, the campaign's progress, supporters and bank details.</p>
       )}
     </div>
   );

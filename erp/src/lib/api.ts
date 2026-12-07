@@ -1,3 +1,5 @@
+import type { DonatePage as DonatePageRecord, DonationCampaign, ManualContribution, ManualContributionInput, PublicDonatePage, PublicDonorsPage } from '@/types/donatePage';
+
 // API Base URL - must come from environment variable
 // No fallback allowed for production safety
 const API_BASE_URL = import.meta.env.VITE_API_URL;
@@ -2543,15 +2545,19 @@ export interface DonationGoal {
   enabled: boolean;
   title?: string;
   target?: number;
+  /** Gateway + manual entries. */
   raised?: number;
+  onlineRaised?: number;
+  manualRaised?: number;
+  /** Gateway payments only. */
   donations?: number;
 }
 
 export const onlinePayments = {
   config: () => apiClient.request<{ enabled: boolean }>('/easebuzz/config'),
   goal: () => apiClient.request<DonationGoal>('/easebuzz/goal'),
-  /** `pan` is required by the API for amounts above ₹50,000. */
-  initiate: (data: { amount: number; name: string; email: string; phone: string; pan?: string }) =>
+  /** `pan` is required by the API for amounts above ₹50,000. `anonymous` keeps the name off the public donors list. */
+  initiate: (data: { amount: number; name: string; email: string; phone: string; pan?: string; anonymous?: boolean }) =>
     apiClient.request<{ txnid: string; checkoutUrl: string }>('/easebuzz/initiate', { method: 'POST', body: JSON.stringify(data) }),
   status: (txnid: string) => apiClient.request<OnlinePaymentStatus>(`/easebuzz/status/${encodeURIComponent(txnid)}`),
   /** PDF receipt for a successful donation. */
@@ -2564,6 +2570,38 @@ export const onlinePayments = {
     if (!response.ok) throw new Error('Could not download the receipt');
     return response.blob();
   },
+};
+
+// Donation page (/donate) — public page + admin builder
+export type DonationCampaignTotals = Pick<
+  DonationCampaign,
+  'raised' | 'onlineRaised' | 'manualRaised' | 'manualEntries' | 'donations' | 'donors' | 'average' | 'highest' | 'lastDonationAt'
+>;
+export interface ContributionsResult {
+  contributions: ManualContribution[];
+  totals: DonationCampaignTotals;
+}
+
+export const donatePage = {
+  getPublic: () => apiClient.request<PublicDonatePage>('/donate-page/public'),
+  donors: (page: number) => apiClient.request<PublicDonorsPage>(`/donate-page/public/donors?page=${page}`),
+  get: () => apiClient.request<{
+    page: DonatePageRecord;
+    exists: boolean;
+    campaign: { goalEnabled: boolean; goalAmount: number; goalTitle: string; goalStartDate: string | null; goalEndDate: string | null };
+    contributions: ManualContribution[];
+    totals: DonationCampaignTotals;
+    onlineEnabled: boolean;
+  }>('/donate-page'),
+  save: (data: Partial<DonatePageRecord> & { campaign?: Record<string, unknown> }) =>
+    apiClient.request<DonatePageRecord>('/donate-page', { method: 'PUT', body: JSON.stringify(data) }),
+  // Money received outside the gateway; each call returns the list and fresh totals
+  addContribution: (data: ManualContributionInput) =>
+    apiClient.request<ContributionsResult>('/donate-page/contributions', { method: 'POST', body: JSON.stringify(data) }),
+  updateContribution: (id: string, data: ManualContributionInput) =>
+    apiClient.request<ContributionsResult>(`/donate-page/contributions/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  removeContribution: (id: string) =>
+    apiClient.request<ContributionsResult>(`/donate-page/contributions/${id}`, { method: 'DELETE' }),
 };
 
 // Application Configuration API

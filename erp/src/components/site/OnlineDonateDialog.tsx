@@ -4,6 +4,7 @@ import {
   LockKeyhole, Mail, Phone, ShieldCheck, Smartphone, User, Wallet, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { onlinePayments } from "@/lib/api";
@@ -100,6 +101,8 @@ export function OnlineDonateDialog({ open, onOpenChange, amount }: OnlineDonateD
   const [value, setValue] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
+  // Off the public supporters list on /donate (the receipt still carries the name).
+  const [anonymous, setAnonymous] = useState(false);
 
   // Each open starts from the amount chosen on the band.
   useEffect(() => {
@@ -146,6 +149,7 @@ export function OnlineDonateDialog({ open, onOpenChange, amount }: OnlineDonateD
         phone: donor.phone.trim(),
         email: donor.email.trim(),
         ...(needsPan && { pan: donor.pan }),
+        ...(anonymous && { anonymous: true }),
       });
       if (!res.data?.checkoutUrl) throw new Error(res.message);
       window.location.assign(res.data.checkoutUrl);
@@ -326,6 +330,18 @@ export function OnlineDonateDialog({ open, onOpenChange, amount }: OnlineDonateD
                   </Field>
                 </div>
               )}
+
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-input bg-[hsl(var(--secondary))]/40 px-3.5 py-3 text-sm">
+                <Checkbox
+                  checked={anonymous}
+                  onCheckedChange={(v) => setAnonymous(v === true)}
+                  className="mt-0.5"
+                />
+                <span>
+                  <span className="font-semibold text-foreground">Keep my name private</span>
+                  <span className="block text-xs text-muted-foreground">Show me as "Anonymous Donor" on the public supporters list. Your receipt still has your name.</span>
+                </span>
+              </label>
             </fieldset>
 
             <div className="space-y-3">
