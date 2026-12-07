@@ -11,6 +11,7 @@ import { CrossFranchiseProvider } from "./hooks/useCrossFranchise";
 import { ConfigProvider } from "./contexts/ConfigContext";
 import { FranchiseProvider } from "./contexts/FranchiseContext";
 import CommandPalette from "./components/CommandPalette";
+import { AppSurface } from "./components/ui/app-surface";
 import Index from "./pages/Index";
 import SiteHome from "./pages/site/SiteHome";
 import GalleryAlbumPage from "./pages/site/GalleryAlbumPage";
@@ -145,7 +146,10 @@ const App = () => (
           <CrossFranchiseProvider>
           <RBACProvider>
             <ConfigProvider>
-              <CommandPalette />
+              {/* Admin tool: styled as part of the signed-in app. */}
+              <AppSurface>
+                <CommandPalette />
+              </AppSurface>
               <Routes>
             <Route path="/" element={<SiteHome />} />
             <Route path="/home-legacy" element={<Index />} />

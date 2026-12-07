@@ -82,6 +82,11 @@ export default {
       boxShadow: {
         'elegant': 'var(--shadow-elegant)',
         'glow': 'var(--shadow-glow)',
+        // App design system depth scale (index.css → html.compact-ui).
+        'app-xs': 'var(--app-shadow-xs)',
+        'app-sm': 'var(--app-shadow-sm)',
+        'app-md': 'var(--app-shadow-md)',
+        'app-lg': 'var(--app-shadow-lg)',
       },
       borderRadius: {
         lg: "var(--radius)",

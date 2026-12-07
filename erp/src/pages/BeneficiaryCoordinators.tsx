@@ -1,13 +1,12 @@
 import { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Phone, RefreshCw, Loader2, Headset, MapPin } from "lucide-react";
+import { Phone, RefreshCw, Loader2, Headset, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { beneficiaryApi, type BeneficiaryCoordinator } from "@/services/beneficiaryApi";
-import { useOrgLogoUrl } from "@/hooks/useOrgLogoUrl";
-import defaultLogo from "@/assets/ppls-logo.png";
 import { toast } from "@/hooks/use-toast";
 import { useCompactUI } from "@/hooks/useCompactUI";
+import { PortalHeader } from "@/components/beneficiary/PortalHeader";
 
 const ROLE_ACCENT: Record<string, string> = {
   unit_admin: "bg-emerald-100 text-emerald-700",
@@ -18,7 +17,6 @@ const ROLE_ACCENT: Record<string, string> = {
 export default function BeneficiaryCoordinators() {
   useCompactUI();
   const navigate = useNavigate();
-  const orgLogoUrl = useOrgLogoUrl();
   const phoneNumber = localStorage.getItem("user_phone") || "";
 
   const [coordinators, setCoordinators] = useState<BeneficiaryCoordinator[]>([]);
@@ -59,46 +57,24 @@ export default function BeneficiaryCoordinators() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b bg-card sticky top-0 z-50 shadow-sm">
-        <div className="container mx-auto px-3 py-3 flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate("/beneficiary/dashboard")}
-            >
-              <ArrowLeft className="h-4 w-4 mr-1" />
-              Back
-            </Button>
-            <img
-              src={orgLogoUrl}
-              alt="Logo"
-              className="h-8 w-auto object-contain"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = defaultLogo;
-              }}
-            />
-            <div>
-              <h1 className="text-lg font-bold">Contact Coordinator</h1>
-              <p className="text-xs text-muted-foreground hidden sm:block">
-                +91 {phoneNumber}
-              </p>
-            </div>
-          </div>
+    <div className="app-canvas min-h-screen">
+      <PortalHeader
+        title="Contact Coordinator"
+        subtitle={`+91 ${phoneNumber}`}
+        onBack={() => navigate("/beneficiary/dashboard")}
+        actions={
           <Button
             variant="outline"
             size="sm"
             onClick={loadCoordinators}
             disabled={isLoading}
-            className="hidden sm:flex"
+            className="hidden h-9 rounded-xl sm:flex"
           >
-            <RefreshCw className={`h-4 w-4 mr-1 ${isLoading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
             Refresh
           </Button>
-        </div>
-      </header>
+        }
+      />
 
       <div className="container mx-auto px-3 py-6 sm:px-4 max-w-2xl">
         <div className="mb-6">

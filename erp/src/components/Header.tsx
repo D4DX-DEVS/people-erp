@@ -78,18 +78,18 @@ function NotificationBell() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative hover:bg-muted/70">
+        <Button variant="ghost" size="icon" className="relative h-10 w-10 rounded-xl text-muted-foreground hover:text-foreground">
           <Bell className="h-5 w-5" />
           {unreadCount > 0 && (
-            <Badge className="absolute -right-1 -top-1 h-5 min-w-5 rounded-full p-0 text-xs bg-destructive flex items-center justify-center">
+            <Badge className="absolute -right-0.5 -top-0.5 h-5 min-w-5 rounded-full p-0 px-1 text-[10px] bg-destructive text-destructive-foreground ring-2 ring-card flex items-center justify-center">
               {unreadCount > 99 ? '99+' : unreadCount}
             </Badge>
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-96 bg-popover max-h-[480px] overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between px-4 py-2">
-          <DropdownMenuLabel className="p-0">Notifications</DropdownMenuLabel>
+      <DropdownMenuContent align="end" className="w-96 bg-popover max-h-[480px] overflow-hidden flex flex-col p-0">
+        <div className="flex items-center justify-between px-4 py-3">
+          <DropdownMenuLabel className="p-0 font-display text-base">Notifications</DropdownMenuLabel>
           {unreadCount > 0 && (
             <Button
               variant="ghost"
@@ -124,7 +124,9 @@ function NotificationBell() {
                   }`}
                   onClick={() => { if (isUnread) markAsRead(notification._id); }}
                 >
-                  <NotificationIcon category={notification.category} />
+                          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted">
+                    <NotificationIcon category={notification.category} />
+                  </span>
                   <div className="flex-1 min-w-0">
                     <p className={`text-sm leading-tight ${isUnread ? 'font-semibold' : 'font-medium text-muted-foreground'}`}>
                       {notification.title}
@@ -351,37 +353,43 @@ export function Header({ onMenuClick }: HeaderProps) {
     document.dispatchEvent(event);
   };
 
+  const initials = (user?.name || "User")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
+
   return (
     <>
-    <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
-      <div className="relative flex h-16 items-center justify-between px-4 md:px-6">
-        <div className="flex items-center gap-4">
+    <header className="sticky top-0 z-30 w-full border-b border-border/60 bg-card/75 backdrop-blur-xl supports-[backdrop-filter]:bg-card/65">
+      <div className="relative flex h-16 items-center justify-between gap-3 px-3 md:px-6">
+        <div className="flex min-w-0 items-center gap-3">
           {onMenuClick && (
-            <Button variant="ghost" size="icon" onClick={onMenuClick} className="md:hidden hover:bg-muted/70">
+            <Button variant="ghost" size="icon" onClick={onMenuClick} className="h-10 w-10 rounded-xl md:hidden">
               <Menu className="h-5 w-5" />
             </Button>
           )}
-          <div className="flex items-center gap-3">
-            <img src={orgLogoUrl} alt={org.erpTitle} className="h-10 w-auto object-contain" onError={(e) => { (e.target as HTMLImageElement).src = defaultLogo; }} />
-            <div className="hidden md:block">
-              <h1 className="text-lg font-bold text-foreground">{org.erpTitle}</h1>
-              <p className="text-xs text-muted-foreground">{org.erpSubtitle}</p>
-            </div>
+          {/* Logo lives in the sidebar on desktop; phones still see it here. */}
+          <img src={orgLogoUrl} alt={org.erpTitle} className="h-8 w-auto object-contain md:hidden" onError={(e) => { (e.target as HTMLImageElement).src = defaultLogo; }} />
+          <div className="hidden min-w-0 md:block">
+            <h1 className="truncate font-display text-[1.0625rem] font-semibold leading-tight text-foreground">{org.erpTitle}</h1>
+            <p className="truncate text-xs text-muted-foreground">{org.erpSubtitle}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           {/* ── Command Palette Trigger ── */}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 variant="outline"
                 onClick={openCommandPalette}
-                className="hidden sm:inline-flex items-center gap-2 h-9 px-3 text-sm text-muted-foreground hover:text-foreground rounded-xl border-border/60 bg-muted/30"
+                className="hidden h-10 items-center gap-2 rounded-xl border-border/70 bg-muted/40 px-3 text-sm font-medium text-muted-foreground shadow-none hover:bg-muted hover:text-foreground sm:inline-flex lg:w-64 lg:justify-start"
               >
                 <Search className="h-4 w-4" />
                 <span className="hidden lg:inline">Search menus…</span>
-                <kbd className="pointer-events-none hidden md:inline-flex h-5 select-none items-center gap-0.5 rounded border border-border/60 bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+                <kbd className="pointer-events-none ml-auto hidden h-5 select-none items-center gap-0.5 rounded-md border border-border/70 bg-card px-1.5 font-mono text-[10px] font-medium text-muted-foreground md:inline-flex">
                   <span className="text-xs">⌘</span>K
                 </kbd>
               </Button>
@@ -393,7 +401,7 @@ export function Header({ onMenuClick }: HeaderProps) {
           {lastLogin && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <div className="hidden md:flex items-center gap-1.5 text-xs text-muted-foreground px-2 py-1 rounded-lg bg-muted/30 border border-border/40 cursor-default select-none">
+                <div className="hidden h-10 cursor-default select-none items-center gap-1.5 rounded-xl border border-border/60 bg-muted/40 px-3 text-xs font-medium text-muted-foreground xl:flex">
                   <Clock className="h-3.5 w-3.5 shrink-0" />
                   <span className="whitespace-nowrap">{formatRelativeTime(lastLogin)}</span>
                 </div>
@@ -417,27 +425,41 @@ export function Header({ onMenuClick }: HeaderProps) {
 
           <NotificationBell />
 
+          <span aria-hidden className="mx-1 hidden h-6 w-px bg-border md:block" />
+
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="gap-2 hover:bg-muted/70">
-                <User className="h-5 w-5" />
-                <span className="hidden md:inline">{user?.name || "User"}</span>
+              <Button variant="ghost" className="h-10 gap-2.5 rounded-xl pl-1.5 pr-2 md:pr-3">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-primary text-[11px] font-bold text-primary-foreground shadow-[0_4px_12px_-4px_hsl(var(--primary)/0.7)] ring-2 ring-card">
+                  {initials || <User className="h-4 w-4" />}
+                </span>
+                <span className="hidden min-w-0 flex-col items-start text-left leading-tight md:flex">
+                  <span className="max-w-[10rem] truncate text-[13px] font-semibold text-foreground">{user?.name || "User"}</span>
+                  {user?.role && (
+                    <span className="max-w-[10rem] truncate text-[11px] font-medium text-muted-foreground">{roleLabel(user.role)}</span>
+                  )}
+                </span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="bg-popover">
-              <DropdownMenuLabel>
-                <div>
-                  <p className="font-medium">{user?.name}</p>
-                  <p className="text-xs text-muted-foreground capitalize">
-                    {user?.role?.replace('_', ' ')}
-                  </p>
-                  {lastLogin && (
-                    <p className="text-[11px] text-muted-foreground/70 mt-1 flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      Last login: {formatRelativeTime(lastLogin)}
+            <DropdownMenuContent align="end" className="w-64 bg-popover">
+              <DropdownMenuLabel className="p-2">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-primary text-xs font-bold text-primary-foreground">
+                    {initials || <User className="h-4 w-4" />}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{user?.name}</p>
+                    <p className="text-xs font-medium text-muted-foreground capitalize">
+                      {user?.role?.replace('_', ' ')}
                     </p>
-                  )}
+                  </div>
                 </div>
+                {lastLogin && (
+                  <p className="mt-2 flex items-center gap-1 rounded-lg bg-muted/60 px-2 py-1 text-[11px] font-normal text-muted-foreground">
+                    <Clock className="h-3 w-3" />
+                    Last login: {formatRelativeTime(lastLogin)}
+                  </p>
+                )}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => navigate("/profile")}>
@@ -453,14 +475,13 @@ export function Header({ onMenuClick }: HeaderProps) {
                 Switch Role
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-destructive" onClick={handleLogout}>
+              <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={handleLogout}>
                 <LogOut className="mr-2 h-4 w-4" />
                 Logout
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-primary opacity-40" />
       </div>
     </header>
 

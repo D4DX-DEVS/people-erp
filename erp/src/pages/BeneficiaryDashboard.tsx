@@ -8,10 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { beneficiaryApi, type BeneficiaryNotification } from "@/services/beneficiaryApi";
-import { useOrgLogoUrl } from "@/hooks/useOrgLogoUrl";
-import defaultLogo from "@/assets/ppls-logo.png";
 import { toast } from "@/hooks/use-toast";
 import { useCompactUI } from "@/hooks/useCompactUI";
+import { PortalHeader } from "@/components/beneficiary/PortalHeader";
 
 // Interfaces for API data
 interface Application {
@@ -64,7 +63,6 @@ interface Stats {
 export default function BeneficiaryDashboard() {
   useCompactUI();
   const navigate = useNavigate();
-  const orgLogoUrl = useOrgLogoUrl();
   const [applications, setApplications] = useState<Application[]>([]);
   const [renewalDueApps, setRenewalDueApps] = useState<any[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
@@ -433,26 +431,20 @@ export default function BeneficiaryDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b bg-card sticky top-0 z-50 shadow-sm">
-        <div className="container mx-auto px-3 py-3 flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            <img src={orgLogoUrl} alt="Logo" className="h-10 w-auto object-contain" onError={(e) => { (e.target as HTMLImageElement).src = defaultLogo; }} />
-            <div>
-              <h1 className="text-lg font-bold">Beneficiary Portal</h1>
-              <p className="text-xs text-muted-foreground hidden sm:block">+91 {phoneNumber}</p>
-            </div>
-          </div>
-          
-          <div className="flex items-center gap-2">
+    <div className="app-canvas min-h-screen">
+      <PortalHeader
+        title="Beneficiary Portal"
+        subtitle={`+91 ${phoneNumber}`}
+        actions={
+          <>
             {/* Contact Coordinator */}
             <Button
               variant="ghost"
               size="sm"
+              className="h-9 rounded-xl"
               onClick={() => navigate("/beneficiary/coordinators")}
             >
-              <Headset className="h-4 w-4 sm:mr-2" />
+              <Headset className="h-4 w-4" />
               <span className="hidden sm:inline">Contact</span>
             </Button>
 
@@ -461,68 +453,66 @@ export default function BeneficiaryDashboard() {
               variant="ghost" 
               size="sm" 
               onClick={() => navigate("/beneficiary/profile-completion")}
-              className="hidden sm:flex"
+              className="hidden h-9 rounded-xl sm:flex"
             >
-              <User className="h-4 w-4 sm:mr-2" />
+              <User className="h-4 w-4" />
               <span className="hidden sm:inline">Profile</span>
             </Button>
 
             {/* Logout */}
-            <Button variant="ghost" size="sm" onClick={handleLogout} className="hidden sm:flex">
-              <LogOut className="h-4 w-4 sm:mr-2" />
+            <Button variant="outline" size="sm" onClick={handleLogout} className="hidden h-9 rounded-xl sm:flex">
+              <LogOut className="h-4 w-4" />
               <span className="hidden sm:inline">Logout</span>
             </Button>
-            <Button variant="ghost" size="sm" onClick={handleLogout} className="sm:hidden">
+            <Button variant="ghost" size="sm" onClick={handleLogout} className="h-9 rounded-xl sm:hidden">
               <LogOut className="h-5 w-5" />
             </Button>
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      />
 
-      <div className="container mx-auto px-3 py-4 sm:px-4 sm:py-6 pb-20 md:pb-6">
-        {/* Quick Stats - Mobile Optimized */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-          <Card className="shadow-sm">
-            <CardHeader className="pb-2 px-3 pt-3">
-              <CardTitle className="text-xs font-medium text-muted-foreground">Applications</CardTitle>
-            </CardHeader>
-            <CardContent className="px-3 pb-3">
-              <div className="text-xl sm:text-2xl font-bold">
-                {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats?.total || 0}
+      <div className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6 pb-24 md:pb-8">
+        {/* Welcome band with the quick stats — the login page's glass tiles */}
+        <section className="app-hero relative isolate mb-5 overflow-hidden rounded-3xl px-4 py-5 text-white shadow-app-md sm:px-7 sm:py-7">
+          <span aria-hidden className="app-dots absolute inset-0 -z-10 opacity-60 [mask-image:radial-gradient(ellipse_at_top_right,black_15%,transparent_70%)]" />
+          <span aria-hidden className="absolute -right-16 -top-24 -z-10 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <span className="mb-2 inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/90 backdrop-blur">
+                Welcome back
+              </span>
+              <h2 className="text-2xl font-semibold leading-tight text-white sm:text-3xl">Your support, in one place</h2>
+              <p className="mt-1 max-w-lg text-sm text-white/80">
+                Track your applications, discover new schemes and stay on top of every update.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              className="h-9 w-fit rounded-xl bg-white px-4 text-[13px] text-slate-900 shadow-[0_8px_20px_-10px_rgba(0,0,0,0.6)] hover:bg-white/90"
+              onClick={() => { setActiveTab("schemes"); loadSchemes(); }}
+            >
+              <Sparkles className="h-4 w-4 text-primary" />
+              Browse schemes
+            </Button>
+          </div>
+
+          <div className="mt-5 grid grid-cols-2 gap-2.5 md:grid-cols-4 sm:gap-3">
+            {[
+              { label: "Applications", value: stats?.total || 0, Icon: FileText },
+              { label: "Approved", value: stats?.approved || 0, Icon: Sparkles },
+              { label: "Received", value: `₹${(stats?.totalApprovedAmount || 0).toLocaleString()}`, Icon: IndianRupee },
+              { label: "Under Review", value: stats?.under_review || 0, Icon: RefreshCw },
+            ].map(({ label, value, Icon }) => (
+              <div key={label} className="rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur-md sm:p-3.5">
+                <Icon className="mb-2 h-4 w-4 text-white/80" />
+                <div className="font-display text-xl font-semibold leading-none sm:text-2xl">
+                  {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : value}
+                </div>
+                <p className="mt-1 text-xs text-white/75">{label}</p>
               </div>
-            </CardContent>
-          </Card>
-          <Card className="shadow-sm">
-            <CardHeader className="pb-2 px-3 pt-3">
-              <CardTitle className="text-xs font-medium text-muted-foreground">Approved</CardTitle>
-            </CardHeader>
-            <CardContent className="px-3 pb-3">
-              <div className="text-xl sm:text-2xl font-bold text-green-600">
-                {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats?.approved || 0}
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="shadow-sm">
-            <CardHeader className="pb-2 px-3 pt-3">
-              <CardTitle className="text-xs font-medium text-muted-foreground">Received</CardTitle>
-            </CardHeader>
-            <CardContent className="px-3 pb-3">
-              <div className="text-xl sm:text-2xl font-bold">
-                {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : `₹${(stats?.totalApprovedAmount || 0).toLocaleString()}`}
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="shadow-sm">
-            <CardHeader className="pb-2 px-3 pt-3">
-              <CardTitle className="text-xs font-medium text-muted-foreground">Under Review</CardTitle>
-            </CardHeader>
-            <CardContent className="px-3 pb-3">
-              <div className="text-xl sm:text-2xl font-bold text-orange-600">
-                {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : stats?.under_review || 0}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+            ))}
+          </div>
+        </section>
 
         {/* Renewal Alerts */}
         {renewalDueApps.length > 0 && (
@@ -538,7 +528,7 @@ export default function BeneficiaryDashboard() {
             </CardHeader>
             <CardContent className="px-3 pb-3 space-y-2">
               {renewalDueApps.map((app: any) => (
-                <div key={app._id} className="flex items-center justify-between p-2 bg-white rounded-lg border border-amber-100">
+                <div key={app._id} className="flex items-center justify-between rounded-xl border border-amber-100 bg-white p-2.5">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium truncate">{app.scheme?.name || 'Scheme'}</p>
                     <p className="text-xs text-muted-foreground">
@@ -577,7 +567,7 @@ export default function BeneficiaryDashboard() {
               {draftApplications.map((app) => (
                 <div
                   key={app._id}
-                  className="flex items-center justify-between gap-2 p-2.5 bg-white rounded-lg border border-amber-200"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white p-2.5"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium truncate">{app.scheme?.name || "Scheme"}</p>
@@ -603,8 +593,8 @@ export default function BeneficiaryDashboard() {
           className="w-full"
           onValueChange={(v) => { setActiveTab(v); if (v === "schemes") loadSchemes(); if (v === "notifications") loadNotifications(); }}
         >
-          <TabsList className="hidden md:grid w-full grid-cols-3 mb-4">
-            <TabsTrigger value="applications" className="flex items-center gap-2">
+          <TabsList className="hidden md:grid w-full grid-cols-3 mb-5 h-11">
+            <TabsTrigger value="applications" className="flex h-9 items-center gap-2">
               <FileText className="h-4 w-4" />
               My Applications
               {applications.length > 0 && (
@@ -613,11 +603,11 @@ export default function BeneficiaryDashboard() {
                 </span>
               )}
             </TabsTrigger>
-            <TabsTrigger value="schemes" className="flex items-center gap-2">
+            <TabsTrigger value="schemes" className="flex h-9 items-center gap-2">
               <Sparkles className="h-4 w-4" />
               Browse Schemes
             </TabsTrigger>
-            <TabsTrigger value="notifications" className="flex items-center gap-2">
+            <TabsTrigger value="notifications" className="flex h-9 items-center gap-2">
               <Bell className="h-4 w-4" />
               Notifications
             </TabsTrigger>
@@ -627,7 +617,7 @@ export default function BeneficiaryDashboard() {
           <TabsContent value="applications" className="space-y-3 mt-0">
             {/* Header row with status filter */}
             <div className="flex items-center justify-between gap-2 px-1">
-              <h2 className="text-base sm:text-lg font-bold">My Applications</h2>
+              <h2 className="text-lg font-semibold sm:text-xl">My Applications</h2>
               <div className="flex items-center gap-2">
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
                   <SelectTrigger className="w-[150px] h-9 text-xs">
@@ -654,7 +644,7 @@ export default function BeneficiaryDashboard() {
                 {filteredApplications.map((app) => (
                   <Card
                     key={app._id}
-                    className={`hover:shadow-md transition-shadow border-l-4 ${getStatusAccent(app.status)}`}
+                    className={`transition-all duration-300 hover:-translate-y-0.5 hover:shadow-app-md border-l-4 ${getStatusAccent(app.status)}`}
                   >
                     <CardHeader className="pb-2 px-3 pt-3">
                       <div className="flex justify-between items-start gap-2">
@@ -746,7 +736,7 @@ export default function BeneficiaryDashboard() {
             ) : (
               <Card className="text-center py-8">
                 <CardContent>
-                  <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                  <span className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-8 ring-primary/5"><FileText className="h-8 w-8" /></span>
                   <h3 className="text-lg font-semibold mb-2">No Applications Yet</h3>
                   <p className="text-muted-foreground mb-4">
                     You haven't applied for any schemes yet. Start by browsing available schemes.
@@ -761,7 +751,7 @@ export default function BeneficiaryDashboard() {
 
           {/* ---------- Browse Schemes ---------- */}
           <TabsContent value="schemes" className="space-y-3 mt-0">
-            <h2 className="text-base sm:text-lg font-bold px-1">Browse All Schemes</h2>
+            <h2 className="px-1 text-lg font-semibold sm:text-xl">Browse All Schemes</h2>
 
             {/* Search + category filter */}
             <div className="space-y-2">
@@ -798,7 +788,7 @@ export default function BeneficiaryDashboard() {
             ) : filteredSchemes.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {filteredSchemes.map((scheme) => (
-                  <Card key={scheme._id} className="hover:shadow-md transition-shadow flex flex-col">
+                  <Card key={scheme._id} className="flex flex-col transition-all duration-300 hover:-translate-y-0.5 hover:shadow-app-md">
                     <CardHeader className="pb-2 px-3 pt-3">
                       <div className="flex justify-between items-start gap-2">
                         <CardTitle className="text-sm leading-snug">{scheme.name}</CardTitle>
@@ -838,7 +828,7 @@ export default function BeneficiaryDashboard() {
             ) : (
               <Card className="text-center py-8">
                 <CardContent>
-                  <Sparkles className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                  <span className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-8 ring-primary/5"><Sparkles className="h-8 w-8" /></span>
                   <h3 className="text-lg font-semibold mb-2">No Schemes Found</h3>
                   <p className="text-muted-foreground text-sm">
                     {schemesLoaded ? "No schemes match your search." : "Loading available schemes..."}
@@ -850,7 +840,7 @@ export default function BeneficiaryDashboard() {
 
           {/* ---------- Notifications ---------- */}
           <TabsContent value="notifications" className="space-y-3 mt-0">
-            <h2 className="text-base sm:text-lg font-bold px-1">Notifications</h2>
+            <h2 className="px-1 text-lg font-semibold sm:text-xl">Notifications</h2>
             {notificationsLoading && !notificationsLoaded ? (
               <Card className="text-center py-10">
                 <CardContent>
@@ -860,7 +850,7 @@ export default function BeneficiaryDashboard() {
             ) : notifications.length === 0 ? (
               <Card className="text-center py-10">
                 <CardContent>
-                  <Bell className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                  <span className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-8 ring-primary/5"><Bell className="h-8 w-8" /></span>
                   <h3 className="text-lg font-semibold mb-2">No notifications yet</h3>
                   <p className="text-muted-foreground text-sm">
                     Updates about your applications and announcements will appear here.
@@ -879,8 +869,8 @@ export default function BeneficiaryDashboard() {
                   >
                     <CardContent className="py-4">
                       <div className="flex items-start gap-3">
-                        <div className="mt-0.5">
-                          <Bell className={`h-5 w-5 ${isUnread ? "text-primary" : "text-muted-foreground"}`} />
+                        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${isUnread ? "bg-primary/10" : "bg-muted"}`}>
+                          <Bell className={`h-4 w-4 ${isUnread ? "text-primary" : "text-muted-foreground"}`} />
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
@@ -909,7 +899,7 @@ export default function BeneficiaryDashboard() {
         {/* Payment History - Show only if there are approved applications */}
         {stats && stats.totalApprovedAmount > 0 && (
           <div className="space-y-3 mt-6">
-            <h2 className="text-lg font-bold px-1">Payment Summary</h2>
+            <h2 className="px-1 text-lg font-semibold sm:text-xl">Payment Summary</h2>
             
             <Card className="shadow-sm">
               <CardHeader className="pb-2 px-3 pt-3">
@@ -930,7 +920,7 @@ export default function BeneficiaryDashboard() {
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 shadow-[0_-1px_8px_rgba(0,0,0,0.06)]">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-border/60 bg-card/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl supports-[backdrop-filter]:bg-card/80 shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.18)]">
         <div className="grid grid-cols-4 h-16">
           <button
             type="button"

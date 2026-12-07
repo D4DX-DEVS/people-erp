@@ -2,6 +2,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useRBAC } from '@/hooks/useRBAC';
 import { Loader2 } from 'lucide-react';
+import { AppSurface } from '@/components/ui/app-surface';
 
 interface AuthGuardProps {
   children: React.ReactNode;
@@ -66,5 +67,5 @@ export function AuthGuard({ children }: AuthGuardProps) {
     }
   }
 
-  return <>{children}</>;
+  return <AppSurface>{children}</AppSurface>;
 }

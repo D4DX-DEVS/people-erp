@@ -17,14 +17,15 @@ export function Layout({ children }: LayoutProps) {
   useCompactUI();
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
-      <div className="flex">
-        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-        <main className="relative flex-1 md:ml-64">
-          <div className="pointer-events-none absolute right-0 top-0 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
-          <div className="container relative mx-auto py-3 px-2 md:py-4 md:px-3 lg:py-5 lg:px-4">
-            <FranchiseFilter className="mb-4" />
+    <div className="app-canvas min-h-screen">
+      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <div className="flex min-h-screen flex-col md:pl-64 print:pl-0">
+        <Header onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
+        <main className="app-main relative flex-1">
+          {/* Soft brand light in the top corner of the canvas. */}
+          <div aria-hidden className="pointer-events-none absolute right-0 top-0 h-80 w-80 rounded-full bg-primary/[0.07] blur-3xl" />
+          <div className="relative mx-auto w-full max-w-[1600px] px-3 py-4 md:px-5 md:py-6 lg:px-6">
+            <FranchiseFilter className="mb-5" />
             <div key={isCrossFranchise ? `cf-${selectedFranchise}` : 'single'}>
               {children}
             </div>

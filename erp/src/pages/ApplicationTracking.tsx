@@ -6,10 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, CheckCircle, Clock, XCircle, FileText, Loader2, Calendar, User, Phone, Download, Eye, ChevronDown, ChevronUp, MapPin } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { beneficiaryApi } from "@/services/beneficiaryApi";
-import { useOrgLogoUrl } from "@/hooks/useOrgLogoUrl";
-import defaultLogo from "@/assets/ppls-logo.png";
 import ApplicationFormDataView from "@/components/ApplicationFormDataView";
 import { useCompactUI } from "@/hooks/useCompactUI";
+import { PortalHeader } from "@/components/beneficiary/PortalHeader";
 
 interface ApplicationData {
   _id: string;
@@ -44,7 +43,6 @@ export default function ApplicationTracking() {
   useCompactUI();
   const navigate = useNavigate();
   const { id } = useParams();
-  const orgLogoUrl = useOrgLogoUrl();
   const [application, setApplication] = useState<ApplicationData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +118,7 @@ export default function ApplicationTracking() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="app-canvas min-h-screen flex items-center justify-center">
         <div className="flex items-center gap-2">
           <Loader2 className="h-6 w-6 animate-spin" />
           <span>Loading application details...</span>
@@ -131,7 +129,7 @@ export default function ApplicationTracking() {
 
   if (error || !application) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="app-canvas min-h-screen flex items-center justify-center">
         <Card className="max-w-md">
           <CardHeader>
             <CardTitle>Application Not Found</CardTitle>
@@ -299,31 +297,18 @@ export default function ApplicationTracking() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b bg-card sticky top-0 z-50 shadow-sm">
-        <div className="container mx-auto px-3 py-3 flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate("/beneficiary/dashboard")}
-            >
-              <ArrowLeft className="h-4 w-4 mr-1" />
-              Back
-            </Button>
-            <img src={orgLogoUrl} alt="Logo" className="h-8 w-auto object-contain" onError={(e) => { (e.target as HTMLImageElement).src = defaultLogo; }} />
-            <div>
-              <h1 className="text-lg font-bold">Application Tracking</h1>
-              <p className="text-xs text-muted-foreground hidden sm:block">+91 {phoneNumber}</p>
-            </div>
-          </div>
-          <Button variant="outline" size="sm" onClick={handleDownloadApplicationPdf} className="hidden sm:flex">
-            <Download className="h-4 w-4 mr-1" />
+    <div className="app-canvas min-h-screen">
+      <PortalHeader
+        title="Application Tracking"
+        subtitle={`+91 ${phoneNumber}`}
+        onBack={() => navigate("/beneficiary/dashboard")}
+        actions={
+          <Button variant="outline" size="sm" onClick={handleDownloadApplicationPdf} className="hidden h-9 rounded-xl sm:flex">
+            <Download className="h-4 w-4" />
             Download PDF
           </Button>
-        </div>
-      </header>
+        }
+      />
 
       <div className="container mx-auto px-3 py-4 sm:px-4 sm:py-6 max-w-4xl">
         {/* Application Details Card */}
@@ -379,7 +364,7 @@ export default function ApplicationTracking() {
             )}
             
             {/* Show approved amount if available */}
-            {application.approvedAmount && application.approvedAmount > 0 && (
+            {application.approvedAmount > 0 && (
               <div className="flex items-center gap-2 sm:col-span-2">
                 <CheckCircle className="h-4 w-4 text-green-600" />
                 <div>

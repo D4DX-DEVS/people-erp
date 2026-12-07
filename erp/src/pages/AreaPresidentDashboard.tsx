@@ -67,12 +67,19 @@ export default function AreaPresidentDashboard() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <LayoutDashboard className="h-7 w-7 text-primary" />
+      <div className="app-hero relative isolate overflow-hidden rounded-3xl px-5 py-6 text-white shadow-app-md sm:px-7 sm:py-7">
+        <span aria-hidden className="app-dots absolute inset-0 -z-10 opacity-60 [mask-image:radial-gradient(ellipse_at_top_right,black_20%,transparent_70%)]" />
+        <span aria-hidden className="absolute -right-16 -top-24 -z-10 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
+        <div className="flex items-start gap-4">
+          <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-inset ring-white/20 sm:flex">
+            <LayoutDashboard className="h-6 w-6 text-white" />
+          </div>
           <div>
-            <h1 className="text-2xl font-bold">Area President Dashboard</h1>
-            <p className="text-sm text-muted-foreground">Welcome back, {user?.name}</p>
+            <span className="mb-2 inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/90">
+              Overview
+            </span>
+            <h1 className="text-2xl font-bold text-white">Area President Dashboard</h1>
+            <p className="text-sm text-white/80">Welcome back, {user?.name}</p>
           </div>
         </div>
       </div>

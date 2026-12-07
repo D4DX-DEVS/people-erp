@@ -291,22 +291,28 @@ export default function BeneficiaryProfileCompletion() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-subtle flex items-center justify-center p-4">
-      <Card className="w-full max-w-2xl shadow-elegant">
-        <CardHeader className="text-center">
+    <div className="app-canvas relative flex min-h-screen items-center justify-center overflow-hidden p-4 sm:p-8">
+      {/* Soft brand texture behind the card, as on the login page. */}
+      <span aria-hidden className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-primary/10 blur-3xl" />
+      <span aria-hidden className="pointer-events-none absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-primary/[0.07] blur-3xl" />
+      <span aria-hidden className="app-dots-muted pointer-events-none absolute inset-0 opacity-50 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
+      <Card className="relative w-full max-w-2xl rounded-3xl border-border/60 shadow-app-lg">
+        <CardHeader className="text-center sm:px-8 sm:pt-8">
           <div className="flex justify-center mb-4">
-            <img src={orgLogoUrl} alt="Logo" className="h-14 w-auto object-contain" onError={(e) => { (e.target as HTMLImageElement).src = defaultLogo; }} />
+            <div className="inline-flex items-center rounded-2xl border border-border/60 bg-white px-3.5 py-2 shadow-app-sm">
+              <img src={orgLogoUrl} alt="Logo" className="h-10 w-auto object-contain" onError={(e) => { (e.target as HTMLImageElement).src = defaultLogo; }} />
+            </div>
           </div>
-          <CardTitle className="text-xl font-bold">Your Profile</CardTitle>
+          <CardTitle className="text-2xl font-semibold">Your Profile</CardTitle>
           <CardDescription>
             Update your personal and location information
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="sm:px-8 sm:pb-8">
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Personal Information */}
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-primary">
+              <div className="flex items-center gap-2 border-b border-border/60 pb-2 text-sm font-semibold text-primary">
                 <User className="h-4 w-4" />
                 Personal Information
               </div>
@@ -359,7 +365,7 @@ export default function BeneficiaryProfileCompletion() {
 
             {/* Location Information */}
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-primary">
+              <div className="flex items-center gap-2 border-b border-border/60 pb-2 text-sm font-semibold text-primary">
                 <MapPin className="h-4 w-4" />
                 Location Details
               </div>

@@ -3,6 +3,7 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
+import { useAppSurface } from "@/components/ui/app-surface";
 
 // Hover sheen: a soft gradient band that sweeps across the button. It is a
 // translucent overlay rather than a fixed colour, so it picks up whatever the
@@ -44,6 +45,39 @@ const buttonVariants = cva(
   },
 );
 
+// The signed-in app's buttons: same variants and sizes, so every call site
+// keeps working, with softer radii, depth and quieter hover states. `accent` is
+// the full brand colour in this project, so outline/ghost hovers use the muted
+// neutrals instead of flooding the button with the primary colour.
+const appButtonVariants = cva(
+  `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold ring-offset-background transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/20 focus-visible:ring-offset-0 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 ${SHEEN}`,
+  {
+    variants: {
+      variant: {
+        default:
+          "bg-primary text-primary-foreground shadow-[0_1px_2px_hsl(var(--primary)/0.25),0_6px_16px_-8px_hsl(var(--primary)/0.7)] hover:bg-primary/90 hover:shadow-[0_1px_2px_hsl(var(--primary)/0.25),0_10px_22px_-8px_hsl(var(--primary)/0.75)] before:via-white/25",
+        destructive:
+          "bg-destructive text-destructive-foreground shadow-[0_6px_16px_-8px_hsl(var(--destructive)/0.7)] hover:bg-destructive/90 before:via-white/25",
+        outline:
+          "border border-border bg-card text-foreground shadow-app-xs hover:border-foreground/15 hover:bg-muted/70 before:via-foreground/[0.06]",
+        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/70 before:via-white/40",
+        ghost: "hover:bg-muted hover:text-foreground before:via-foreground/[0.06]",
+        link: "text-primary underline-offset-4 hover:underline before:hidden",
+      },
+      size: {
+        default: "h-9 px-4 py-1.5",
+        sm: "h-8 rounded-lg px-3 text-xs",
+        lg: "h-10 rounded-xl px-6",
+        icon: "h-9 w-9",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "default",
+    },
+  },
+);
+
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
@@ -53,9 +87,11 @@ export interface ButtonProps
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, asChild = false, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
-    return <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />;
+    const app = useAppSurface();
+    const variants = app ? appButtonVariants : buttonVariants;
+    return <Comp className={cn(variants({ variant, size, className }))} ref={ref} {...props} />;
   },
 );
 Button.displayName = "Button";
 
-export { Button, buttonVariants };
+export { Button, buttonVariants, appButtonVariants };

@@ -12,6 +12,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { useRBAC } from "@/hooks/useRBAC";
 import { useAuth } from "@/hooks/useAuth";
 import { useConfig } from "@/hooks/useConfig";
+import { useOrgLogoUrl } from "@/hooks/useOrgLogoUrl";
+import defaultLogo from "@/assets/ppls-logo.png";
 import { menuCategories, limitedAdminMenuCategories } from "@/lib/menuConfig";
 
 interface SidebarProps {
@@ -22,7 +24,8 @@ interface SidebarProps {
 export function Sidebar({ isOpen = true, onClose }: SidebarProps) {
   const { hasAnyPermission } = useRBAC();
   const { user } = useAuth();
-  const { menuStyle, sidebarSearchEnabled } = useConfig();
+  const { menuStyle, sidebarSearchEnabled, org } = useConfig();
+  const orgLogoUrl = useOrgLogoUrl();
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -184,27 +187,55 @@ export function Sidebar({ isOpen = true, onClose }: SidebarProps) {
   const isParentActive = (item: any) =>
     item.submenu?.some((subItem: any) => isSubmenuItemActive(subItem.to));
 
+  // Nav item looks. The rail is dark (index.css → --app-ink, mixed from the
+  // active colour theme), so idle items are translucent white and the active
+  // item is a solid light pill with its icon in the brand colour.
+  const itemBase =
+    "group relative flex items-center gap-2.5 rounded-xl text-[13px] font-medium transition-all duration-200";
+  const itemIdle = "text-white/65 hover:bg-white/[0.07] hover:text-white";
+  const itemActive =
+    "bg-white font-semibold text-[color:var(--app-ink)] shadow-[0_10px_24px_-12px_rgba(0,0,0,0.7)] [&>svg]:text-primary dark:bg-white/[0.12] dark:text-white dark:[&>svg]:text-white";
+
   return (
     <>
       {isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm md:hidden"
+          className="fixed inset-0 z-40 bg-[hsl(224_52%_6%/0.5)] backdrop-blur-sm md:hidden"
           onClick={onClose}
         />
       )}
       <aside
         className={cn(
-          "fixed left-0 top-16 z-40 h-[calc(100vh-4rem)] w-64 border-r border-border/40 bg-card/80 backdrop-blur-xl shadow-elegant transition-transform duration-300 md:translate-x-0 overflow-y-auto scrollbar-hide",
-          isOpen ? "translate-x-0" : "-translate-x-full"
+          "app-ink fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-hidden text-white transition-transform duration-300 md:translate-x-0 md:shadow-[8px_0_32px_-16px_rgba(0,0,0,0.45)]",
+          isOpen ? "translate-x-0 shadow-[8px_0_32px_-16px_rgba(0,0,0,0.45)]" : "-translate-x-full"
         )}
       >
+        {/* Ambient light: a brand glow behind the logo and a faint dot grid at the foot. */}
+        <span aria-hidden className="pointer-events-none absolute -left-16 -top-20 h-56 w-56 rounded-full bg-primary/40 blur-3xl" />
+        <span aria-hidden className="app-dots pointer-events-none absolute inset-x-0 bottom-0 h-48 opacity-40 [mask-image:linear-gradient(to_top,black,transparent)]" />
+
+        {/* Brand */}
+        <div className="relative flex h-16 shrink-0 items-center gap-2.5 border-b border-white/[0.07] px-4">
+          <div className="flex h-10 min-w-0 items-center rounded-xl bg-white px-2.5 shadow-[0_8px_20px_-10px_rgba(0,0,0,0.6)]">
+            <img
+              src={orgLogoUrl}
+              alt={org.erpTitle}
+              className="h-7 w-auto max-w-[8.5rem] object-contain"
+              onError={(e) => { (e.target as HTMLImageElement).src = defaultLogo; }}
+            />
+          </div>
+          <span className="ml-auto shrink-0 rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/60">
+            ERP
+          </span>
+        </div>
+
         {sidebarSearchEnabled && (
-          <div className="p-3 border-b border-border/40 bg-background/40 backdrop-blur">
+          <div className="relative shrink-0 px-3 pt-3">
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/40" />
               <Input
                 placeholder="Search menu..."
-                className="pl-8 h-8 rounded-lg bg-background/70 text-[13px]"
+                className="h-9 rounded-xl border-white/10 bg-white/[0.06] pl-9 text-[13px] text-white shadow-none placeholder:text-white/40 hover:border-white/20 focus-visible:border-white/30 focus-visible:ring-white/10"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -212,7 +243,7 @@ export function Sidebar({ isOpen = true, onClose }: SidebarProps) {
           </div>
         )}
 
-        <nav className="space-y-1 p-3">
+        <nav className="relative flex-1 space-y-1 overflow-y-auto px-3 py-3 scrollbar-hide">
           {filteredItems ? (
             // Search results
             filteredItems.length > 0 ? (
@@ -222,13 +253,7 @@ export function Sidebar({ isOpen = true, onClose }: SidebarProps) {
                 to={item.to}
                 onClick={onClose}
                 className={({ isActive }) =>
-                  cn(
-                    "flex items-center gap-2.5 rounded-lg text-[13px] font-medium transition-all",
-                    itemPaddingClass,
-                    isActive
-                      ? "bg-gradient-primary text-primary-foreground shadow-glow"
-                      : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                  )
+                  cn(itemBase, itemPaddingClass, isActive ? itemActive : itemIdle)
                 }
               >
                 <item.icon className="h-4 w-4 shrink-0" />
@@ -236,20 +261,20 @@ export function Sidebar({ isOpen = true, onClose }: SidebarProps) {
               </NavLink>
               ))
             ) : (
-              <div className="text-center text-[13px] text-muted-foreground py-4">
+              <div className="py-6 text-center text-[13px] text-white/45">
                 No menu items found
               </div>
             )
           ) : (
             // Categorized menu
             filteredCategories.map((category, idx) => (
-              <div key={idx} className="mb-3 last:mb-0">
+              <div key={idx} className="mb-4 last:mb-0">
                 {category.label ? (
                   <Collapsible
                     open={openCategories[category.label] ?? true}
                     onOpenChange={() => toggleCategory(category.label!)}
                   >
-                  <CollapsibleTrigger className="flex items-center justify-between w-full px-2 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors">
+                  <CollapsibleTrigger className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40 transition-colors hover:text-white/75">
                       {category.label}
                       <ChevronDown
                         className={cn(
@@ -258,7 +283,7 @@ export function Sidebar({ isOpen = true, onClose }: SidebarProps) {
                         )}
                       />
                     </CollapsibleTrigger>
-                    <CollapsibleContent className="space-y-0.5 mt-1">
+                    <CollapsibleContent className="mt-1 space-y-0.5">
                       {category.items.map((item) => (
                         item.submenu ? (
                           // Item with submenu → opens the right-side flyout panel
@@ -267,21 +292,22 @@ export function Sidebar({ isOpen = true, onClose }: SidebarProps) {
                             type="button"
                             onClick={() => handleFlyoutToggle(item.label)}
                             className={cn(
-                              "flex items-center justify-between w-full rounded-lg text-[13px] font-medium transition-all",
+                              itemBase,
+                              "w-full justify-between",
                               itemPaddingClass,
                               isParentActive(item) || activeFlyout === item.label
-                                ? "bg-primary/10 text-primary"
-                                : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                                ? "bg-white/[0.1] text-white"
+                                : itemIdle
                             )}
                           >
-                            <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="flex min-w-0 items-center gap-2.5">
                               <item.icon className="h-4 w-4 shrink-0" />
                               <span className="truncate">{item.label}</span>
                             </div>
                             <ChevronRight
                               className={cn(
-                                "h-3.5 w-3.5 shrink-0 transition-transform",
-                                activeFlyout === item.label && "translate-x-0.5"
+                                "h-3.5 w-3.5 shrink-0 opacity-60 transition-transform",
+                                activeFlyout === item.label && "translate-x-0.5 opacity-100"
                               )}
                             />
                           </button>
@@ -292,13 +318,7 @@ export function Sidebar({ isOpen = true, onClose }: SidebarProps) {
                             to={item.to}
                             onClick={() => { closeFlyout(); onClose?.(); }}
                             className={({ isActive }) =>
-                              cn(
-                              "flex items-center gap-2.5 rounded-lg text-[13px] font-medium transition-all",
-                                itemPaddingClass,
-                                isActive
-                                ? "bg-gradient-primary text-primary-foreground shadow-glow"
-                                : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                              )
+                              cn(itemBase, itemPaddingClass, isActive ? itemActive : itemIdle)
                             }
                           >
                             <item.icon className="h-4 w-4 shrink-0" />
@@ -317,13 +337,7 @@ export function Sidebar({ isOpen = true, onClose }: SidebarProps) {
                         to={item.to}
                         onClick={() => { closeFlyout(); onClose?.(); }}
                         className={({ isActive }) =>
-                          cn(
-                          "flex items-center gap-2.5 rounded-lg text-[13px] font-medium transition-all",
-                            itemPaddingClass,
-                            isActive
-                            ? "bg-gradient-primary text-primary-foreground shadow-glow"
-                            : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                          )
+                          cn(itemBase, itemPaddingClass, isActive ? itemActive : itemIdle)
                         }
                       >
                         <item.icon className="h-4 w-4 shrink-0" />
@@ -343,25 +357,28 @@ export function Sidebar({ isOpen = true, onClose }: SidebarProps) {
         <>
           {/* Click-away overlay over the content area */}
           <div
-            className="fixed inset-0 z-30 bg-background/30 backdrop-blur-[2px]"
+            className="fixed inset-0 z-40 bg-[hsl(224_52%_6%/0.3)] backdrop-blur-[2px]"
             onClick={closeFlyout}
           />
           <div
             className={cn(
-              "fixed top-16 z-40 h-[calc(100vh-4rem)] w-64 md:w-60 border-r border-border/40 bg-card shadow-elegant overflow-y-auto scrollbar-hide",
+              "fixed inset-y-0 z-50 w-64 overflow-y-auto border-l border-white/[0.07] text-white shadow-[16px_0_40px_-20px_rgba(0,0,0,0.6)] scrollbar-hide md:w-60",
               "left-0 md:left-64",
               "animate-in fade-in-0 slide-in-from-left-2 duration-200"
             )}
+            style={{ backgroundColor: "var(--app-ink-raised)" }}
           >
-            <div className="flex items-center justify-between px-3 py-3 border-b border-border/40">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <flyoutItem.icon className="h-4 w-4 shrink-0 text-primary" />
-                <span className="text-[13px] font-semibold truncate">{flyoutItem.label}</span>
+            <div className="flex h-16 items-center justify-between border-b border-white/[0.07] px-4">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10">
+                  <flyoutItem.icon className="h-4 w-4" />
+                </span>
+                <span className="truncate text-[13px] font-semibold">{flyoutItem.label}</span>
               </div>
               <button
                 type="button"
                 onClick={closeFlyout}
-                className="flex items-center justify-center h-6 w-6 rounded-md text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-white/55 transition-colors hover:bg-white/10 hover:text-white"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -374,11 +391,9 @@ export function Sidebar({ isOpen = true, onClose }: SidebarProps) {
                   onClick={() => { closeFlyout(); onClose?.(); }}
                   className={() =>
                     cn(
-                      "flex items-center rounded-lg text-[13px] font-medium transition-all",
+                      itemBase,
                       itemPaddingClass,
-                      isSubmenuItemActive(subItem.to)
-                        ? "bg-gradient-primary text-primary-foreground shadow-glow"
-                        : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                      isSubmenuItemActive(subItem.to) ? itemActive : itemIdle
                     )
                   }
                 >

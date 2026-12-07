@@ -4,13 +4,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, Search, FileText, Calendar, Users, Clock, Loader2, CheckCircle, AlertCircle } from "lucide-react";
+import { Search, FileText, Calendar, Users, Clock, Loader2, CheckCircle, AlertCircle } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { beneficiaryApi } from "@/services/beneficiaryApi";
 import { useConfig } from "@/contexts/ConfigContext";
-import { useOrgLogoUrl } from "@/hooks/useOrgLogoUrl";
-import defaultLogo from "@/assets/ppls-logo.png";
 import { useCompactUI } from "@/hooks/useCompactUI";
+import { PortalHeader } from "@/components/beneficiary/PortalHeader";
 
 interface Scheme {
   _id: string;
@@ -45,7 +44,6 @@ interface Scheme {
 export default function BeneficiarySchemes() {
   useCompactUI();
   const navigate = useNavigate();
-  const orgLogoUrl = useOrgLogoUrl();
   const [schemes, setSchemes] = useState<Scheme[]>([]);
   const [filteredSchemes, setFilteredSchemes] = useState<Scheme[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
@@ -158,29 +156,14 @@ export default function BeneficiarySchemes() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b bg-card sticky top-0 z-50 shadow-sm">
-        <div className="container mx-auto px-3 py-3 flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate("/beneficiary/dashboard")}
-            >
-              <ArrowLeft className="h-4 w-4 mr-1" />
-              Back
-            </Button>
-            <img src={orgLogoUrl} alt="Logo" className="h-8 w-auto object-contain" onError={(e) => { (e.target as HTMLImageElement).src = defaultLogo; }} />
-            <div>
-              <h1 className="text-lg font-bold">Available Schemes</h1>
-              <p className="text-xs text-muted-foreground hidden sm:block">+91 {phoneNumber}</p>
-            </div>
-          </div>
-        </div>
-      </header>
+    <div className="app-canvas min-h-screen">
+      <PortalHeader
+        title="Available Schemes"
+        subtitle={`+91 ${phoneNumber}`}
+        onBack={() => navigate("/beneficiary/dashboard")}
+      />
 
-      <div className="container mx-auto px-3 py-4 sm:px-4 sm:py-6">
+      <div className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6">
         {/* Search and Filter */}
         <div className="space-y-3 mb-6">
           <div className="flex gap-2">

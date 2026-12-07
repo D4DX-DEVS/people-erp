@@ -488,70 +488,82 @@ export default function GlobalAdmin() {
   if (!user?.isSuperAdmin) return null;
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <div className="border-b bg-card">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div className="app-canvas min-h-screen">
+      {/* Header band — dark brand ink, the same chrome as the admin rail */}
+      <div className="app-ink relative isolate overflow-hidden text-white">
+        <span aria-hidden className="absolute -left-20 -top-24 -z-10 h-72 w-72 rounded-full bg-primary/40 blur-3xl" />
+        <span aria-hidden className="app-dots absolute inset-0 -z-10 opacity-40 [mask-image:radial-gradient(ellipse_at_top_right,black_10%,transparent_65%)]" />
+        <div className="max-w-6xl mx-auto px-4 py-4 sm:px-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
-              <ShieldAlert className="h-5 w-5 text-primary" />
+            <div className="h-11 w-11 rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15 flex items-center justify-center">
+              <ShieldAlert className="h-5 w-5 text-white" />
             </div>
             <div>
-              <h1 className="font-bold text-lg leading-none">Global Admin</h1>
-              <p className="text-xs text-muted-foreground mt-0.5">Platform management — all franchises</p>
+              <h1 className="font-semibold text-xl leading-none text-white">Global Admin</h1>
+              <p className="text-xs text-white/60 mt-1">Platform management — all franchises</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground hidden sm:block">{user?.name || user?.phone}</span>
-            <Button variant="outline" size="sm" onClick={loadData} disabled={loading}>
-              <RefreshCw className={`h-4 w-4 mr-1 ${loading ? 'animate-spin' : ''}`} />
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-white/70 hidden sm:block">{user?.name || user?.phone}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-white/15 bg-white/10 text-white shadow-none hover:bg-white/15 hover:text-white hover:border-white/25"
+              onClick={loadData}
+              disabled={loading}
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
               Refresh
             </Button>
-            <Button size="sm" onClick={() => setCreateFranchiseOpen(true)}>
-              <Plus className="h-4 w-4 mr-1" />
+            <Button
+              size="sm"
+              className="bg-white text-slate-900 shadow-[0_8px_20px_-10px_rgba(0,0,0,0.6)] hover:bg-white/90"
+              onClick={() => setCreateFranchiseOpen(true)}
+            >
+              <Plus className="h-4 w-4" />
               New Franchise
             </Button>
             <Button
               variant="outline"
               size="sm"
-              className="text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30"
+              className="border-white/15 bg-transparent text-white/80 shadow-none hover:bg-destructive hover:text-destructive-foreground hover:border-destructive"
               onClick={() => { logout(); navigate('/login', { replace: true }); }}
             >
-              <LogOut className="h-4 w-4 mr-1" />
+              <LogOut className="h-4 w-4" />
               Logout
             </Button>
           </div>
         </div>
-      </div>
-
-      <div className="max-w-6xl mx-auto px-6 py-6 space-y-6">
 
         {/* Stats row */}
         {stats && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {[
-              { label: 'Franchises', value: stats.franchises, icon: Building2 },
-              { label: 'Active Users', value: stats.users, icon: Users },
-              { label: 'Beneficiaries', value: stats.beneficiaries, icon: Globe },
-              { label: 'Applications', value: stats.applications, icon: BarChart3 },
-            ].map(({ label, value, icon: Icon }) => (
-              <Card key={label} className="border-muted">
-                <CardContent className="pt-4 pb-4">
-                  <div className="flex items-center gap-2 text-muted-foreground mb-1">
+          <div className="max-w-6xl mx-auto px-4 pb-6 sm:px-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {[
+                { label: 'Franchises', value: stats.franchises, icon: Building2 },
+                { label: 'Active Users', value: stats.users, icon: Users },
+                { label: 'Beneficiaries', value: stats.beneficiaries, icon: Globe },
+                { label: 'Applications', value: stats.applications, icon: BarChart3 },
+              ].map(({ label, value, icon: Icon }) => (
+                <div key={label} className="rounded-2xl border border-white/10 bg-white/[0.06] p-4 backdrop-blur-md">
+                  <div className="flex items-center gap-2 text-white/60 mb-2">
                     <Icon className="h-4 w-4" />
-                    <span className="text-xs">{label}</span>
+                    <span className="text-xs font-medium">{label}</span>
                   </div>
-                  <p className="text-2xl font-bold">{value?.toLocaleString() ?? '—'}</p>
-                </CardContent>
-              </Card>
-            ))}
+                  <p className="font-display text-3xl font-semibold leading-none">{value?.toLocaleString() ?? '—'}</p>
+                </div>
+              ))}
+            </div>
           </div>
         )}
+      </div>
+
+      <div className="max-w-6xl mx-auto px-4 py-6 sm:px-6 space-y-6">
 
         {/* Franchise list */}
         <div>
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-            Franchises ({franchises.length})
+          <h2 className="text-lg font-semibold mb-3">
+            Franchises <span className="ml-1 rounded-full bg-primary/10 px-2 py-0.5 align-middle font-sans text-xs font-semibold text-primary">{franchises.length}</span>
           </h2>
 
           {loading ? (
@@ -575,7 +587,7 @@ export default function GlobalAdmin() {
           ) : (
             <div className="grid md:grid-cols-2 gap-4">
               {franchises.map(f => (
-                <Card key={f.id} className={`transition-shadow hover:shadow-md ${!f.isActive ? 'opacity-60' : ''}`}>
+                <Card key={f.id} className={`transition-all duration-300 hover:-translate-y-0.5 hover:shadow-app-md ${!f.isActive ? 'opacity-60' : ''}`}>
                   <CardHeader className="pb-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-start gap-3">
@@ -583,7 +595,7 @@ export default function GlobalAdmin() {
                           <img
                             src={resolveOrgAssetUrl(f.logoUrl)}
                             alt=""
-                            className="h-9 w-9 flex-shrink-0 rounded-md border object-contain p-0.5"
+                            className="h-11 w-11 flex-shrink-0 rounded-xl border bg-white object-contain p-1 shadow-app-xs"
                           />
                         )}
                         <div className="min-w-0">

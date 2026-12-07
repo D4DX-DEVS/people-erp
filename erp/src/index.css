@@ -161,6 +161,106 @@ All colors MUST be HSL.
   }
 }
 
+/* ── App design system ─────────────────────────────────────────────────────
+   The signed-in surfaces only: the admin panel, the beneficiary portal and
+   Global Admin. Each of them puts .compact-ui on <html> (hooks/useCompactUI) and
+   renders inside <AppSurface> (components/ui/app-surface), which switches the
+   shadcn primitives to this look. The public website and the login page never
+   get either, so nothing here reaches them.
+
+   Colour still comes from the active admin colour theme (--primary and friends,
+   themes/*.css + Settings), so the theme picker and dark mode keep working: this
+   layer only adds neutrals, depth and type, and mixes its dark chrome from
+   whatever --primary currently is. Headings and figures use the public site's
+   Clash Display; UI copy uses Inter, which keeps dense tables on one line where
+   the site's wider Montserrat would wrap them. */
+html.compact-ui {
+  --app-canvas: color-mix(in srgb, hsl(var(--primary)) 4%, hsl(220 24% 97%));
+  --app-ink: color-mix(in srgb, hsl(var(--primary)) 20%, hsl(224 52% 7%));
+  --app-ink-raised: color-mix(in srgb, hsl(var(--primary)) 26%, hsl(224 44% 12%));
+  --app-hero: linear-gradient(
+    125deg,
+    color-mix(in srgb, hsl(var(--primary)) 45%, hsl(224 52% 9%)) 0%,
+    color-mix(in srgb, hsl(var(--primary)) 78%, hsl(224 52% 9%)) 58%,
+    color-mix(in srgb, hsl(var(--primary-light)) 85%, hsl(224 52% 9%)) 100%
+  );
+  --app-shadow-xs: 0 1px 2px 0 hsl(224 40% 12% / 0.05);
+  --app-shadow-sm: 0 1px 2px 0 hsl(224 40% 12% / 0.04), 0 4px 14px -6px hsl(224 40% 12% / 0.08);
+  --app-shadow-md: 0 2px 4px -1px hsl(224 40% 12% / 0.05), 0 14px 32px -10px hsl(224 40% 12% / 0.14);
+  --app-shadow-lg: 0 32px 72px -20px hsl(224 40% 12% / 0.32), 0 2px 6px hsl(224 40% 12% / 0.06);
+
+  font-family: "Inter", "Anek Malayalam", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  scrollbar-color: hsl(var(--foreground) / 0.2) transparent;
+}
+
+html.compact-ui.dark {
+  --app-canvas: hsl(var(--background));
+  --app-ink: color-mix(in srgb, hsl(var(--background)) 70%, black);
+  --app-ink-raised: color-mix(in srgb, hsl(var(--background)) 85%, white);
+  --app-shadow-xs: 0 1px 2px 0 hsl(0 0% 0% / 0.3);
+  --app-shadow-sm: 0 1px 2px 0 hsl(0 0% 0% / 0.3), 0 4px 14px -6px hsl(0 0% 0% / 0.4);
+  --app-shadow-md: 0 2px 4px -1px hsl(0 0% 0% / 0.3), 0 14px 32px -10px hsl(0 0% 0% / 0.5);
+  --app-shadow-lg: 0 32px 72px -20px hsl(0 0% 0% / 0.7);
+}
+
+html.compact-ui body {
+  background-color: var(--app-canvas);
+}
+
+html.compact-ui ::selection {
+  background-color: hsl(var(--primary) / 0.18);
+}
+
+/* Headings in the display face. Clash Display is loaded at 400–600, so a
+   font-bold heading resolves to the 600 cut rather than a synthesised bold. */
+html.compact-ui :is(h1, h2) {
+  font-family: "Clash Display", "Montserrat", "Anek Malayalam", system-ui, sans-serif;
+  letter-spacing: -0.015em;
+}
+
+/* Page titles. ~70 admin pages open with <h1 className="text-lg font-bold">;
+   inside the admin content column that becomes a proper page heading. */
+html.compact-ui .app-main h1:is(.text-lg, .text-xl, .text-2xl) {
+  font-size: 1.625rem;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+}
+
+html.compact-ui .app-main h1:is(.text-lg, .text-xl, .text-2xl) + p {
+  margin-top: 0.3rem;
+}
+
+/* Figures line up in columns. */
+html.compact-ui table {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer utilities {
+  .app-canvas {
+    background-color: var(--app-canvas);
+  }
+  .app-ink {
+    background-color: var(--app-ink);
+  }
+  .app-hero {
+    background-image: var(--app-hero);
+  }
+  /* The login page's dot texture, for dark brand bands. */
+  .app-dots {
+    background-image: radial-gradient(hsl(0 0% 100% / 0.14) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+  .app-dots-muted {
+    background-image: radial-gradient(hsl(var(--primary) / 0.16) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+}
+
 @layer utilities {
   /* Hidden scrollbar with smooth scrolling (sidebar & flyout menus) */
   .scrollbar-hide {

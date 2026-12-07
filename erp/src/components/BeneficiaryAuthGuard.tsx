@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { toast } from "@/hooks/use-toast";
+import { AppSurface } from "@/components/ui/app-surface";
 
 interface BeneficiaryAuthGuardProps {
   children: React.ReactNode;
@@ -101,5 +102,5 @@ export default function BeneficiaryAuthGuard({
     );
   }
 
-  return <>{children}</>;
+  return <AppSurface>{children}</AppSurface>;
 }
