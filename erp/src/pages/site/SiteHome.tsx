@@ -129,6 +129,15 @@ export default function SiteHome() {
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
+  // Fundraising goal progress — re-read every minute (and on tab focus) so the
+  // bar moves as gateway payments come in.
+  const { data: donationGoal } = useQuery({
+    queryKey: ["donation-goal"],
+    queryFn: async () => (await onlinePayments.goal()).data ?? null,
+    refetchInterval: 60 * 1000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
   const [donateOpen, setDonateOpen] = useState(false);
   const [donateAmount, setDonateAmount] = useState<number | null>(null);
 
@@ -505,6 +514,12 @@ export default function SiteHome() {
             heading={donation.heading}
             description={donation.description}
             paymentLink={donation.paymentLink}
+            goal={donationGoal?.enabled && donationGoal.target ? {
+              title: donationGoal.title,
+              target: donationGoal.target,
+              raised: donationGoal.raised ?? 0,
+              donations: donationGoal.donations ?? 0,
+            } : null}
             onDonate={onlineDonations ? (amount) => { setDonateAmount(amount); setDonateOpen(true); } : undefined}
             onVolunteer={() => setVolunteerOpen(true)}
             volunteer={{

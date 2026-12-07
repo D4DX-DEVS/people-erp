@@ -2538,8 +2538,18 @@ export interface OnlinePaymentStatus {
   createdAt: string;
 }
 
+/** Fundraising goal from Website Settings → Donation, with gateway donations raised towards it. */
+export interface DonationGoal {
+  enabled: boolean;
+  title?: string;
+  target?: number;
+  raised?: number;
+  donations?: number;
+}
+
 export const onlinePayments = {
   config: () => apiClient.request<{ enabled: boolean }>('/easebuzz/config'),
+  goal: () => apiClient.request<DonationGoal>('/easebuzz/goal'),
   /** `pan` is required by the API for amounts above ₹50,000. */
   initiate: (data: { amount: number; name: string; email: string; phone: string; pan?: string }) =>
     apiClient.request<{ txnid: string; checkoutUrl: string }>('/easebuzz/initiate', { method: 'POST', body: JSON.stringify(data) }),

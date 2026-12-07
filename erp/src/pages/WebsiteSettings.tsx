@@ -47,6 +47,15 @@ const HERO_STYLES = [
 /** Pickers hand back swatch names; the site-wide palette is stored as hex ("" = app default). */
 const toHex = (v: string) => (isHex(v) ? v : v && v !== "primary" ? colorValue(v) : "");
 
+/** A stored date as the local yyyy-mm-dd a date input expects ("" when unset). */
+const toLocalDateInput = (value?: string | null) => {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
 /** One built-in page's hero as the form edits it (Website Settings → Page Heroes). */
 interface PageHeroForm {
   title: string;
@@ -132,6 +141,8 @@ export default function WebsiteSettings() {
     // The two columns of the home page's Volunteer + Donate band
     donateEyebrow: "", donateBackgroundColor: "", donateTextColor: "",
     volunteerEyebrow: "", volunteerTitle: "", volunteerDescription: "", volunteerBackgroundColor: "", volunteerTextColor: "",
+    // Fundraising goal progress bar. goalStartDate is a local yyyy-mm-dd.
+    goalEnabled: false, goalAmount: "", goalTitle: "", goalStartDate: "",
   });
   // SEO
   const [seo, setSeo] = useState({ title: "", description: "", keywords: "" });
@@ -199,6 +210,10 @@ export default function WebsiteSettings() {
           volunteerDescription: settings.donation?.volunteerDescription || "",
           volunteerBackgroundColor: settings.donation?.volunteerBackgroundColor || "",
           volunteerTextColor: settings.donation?.volunteerTextColor || "",
+          goalEnabled: !!settings.donation?.goalEnabled,
+          goalAmount: settings.donation?.goalAmount ? String(settings.donation.goalAmount) : "",
+          goalTitle: settings.donation?.goalTitle || "",
+          goalStartDate: toLocalDateInput(settings.donation?.goalStartDate),
         });
         setSeo({
           title: settings.seo?.title || "",
@@ -220,6 +235,10 @@ export default function WebsiteSettings() {
   };
 
   const handleSave = async () => {
+    if (donation.goalEnabled && !(Number(donation.goalAmount) > 0)) {
+      toast({ title: "Goal amount needed", description: "Enter the fundraising goal amount, or turn the progress bar off.", variant: "destructive" });
+      return;
+    }
     try {
       setSaving(true);
       
@@ -246,7 +265,12 @@ export default function WebsiteSettings() {
         pageHeroes,
         vision,
         mission,
-        donation,
+        donation: {
+          ...donation,
+          goalAmount: Number(donation.goalAmount) || 0,
+          // Local midnight, so a donation made early on the start day still counts
+          goalStartDate: donation.goalStartDate ? new Date(`${donation.goalStartDate}T00:00:00`).toISOString() : null,
+        },
         seo: {
           ...seo,
           keywords: seo.keywords.split(",").map((k) => k.trim()).filter(Boolean),
@@ -1089,6 +1113,31 @@ export default function WebsiteSettings() {
                   <ColorPicker value={donation.donateBackgroundColor} defaultLabel="Default (brand gradient)" disabled={!canEdit} onChange={(v) => setDonation({ ...donation, donateBackgroundColor: v })} /></div>
                 <div className="space-y-2"><Label>Text colour</Label>
                   <ColorPicker value={donation.donateTextColor} defaultLabel="Default (white)" disabled={!canEdit} onChange={(v) => setDonation({ ...donation, donateTextColor: v })} /></div>
+              </div>
+            </div>
+          </div>
+
+          {/* Progress bar in the donate column, filled by gateway payments */}
+          <div className="space-y-3 rounded-lg border p-4">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" checked={donation.goalEnabled} onChange={(e) => setDonation({ ...donation, goalEnabled: e.target.checked })} disabled={!canEdit} />
+              Show fundraising goal progress bar
+            </label>
+            <p className="text-xs text-muted-foreground">
+              The bar fills with online donations paid through the payment gateway (Easebuzz) — it updates after each successful payment. Bank transfers and cash entered in the ERP are not counted.
+            </p>
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="space-y-2"><Label>Goal amount (₹)</Label>
+                <Input type="number" min={1} inputMode="numeric" value={donation.goalAmount} onChange={(e) => setDonation({ ...donation, goalAmount: e.target.value })} disabled={!canEdit} placeholder="10000000" />
+                {Number(donation.goalAmount) > 0 && (
+                  <p className="text-xs text-muted-foreground">₹ {Number(donation.goalAmount).toLocaleString("en-IN")}</p>
+                )}
+              </div>
+              <div className="space-y-2"><Label>Goal title (optional)</Label>
+                <Input value={donation.goalTitle} maxLength={120} onChange={(e) => setDonation({ ...donation, goalTitle: e.target.value })} disabled={!canEdit} placeholder="Our fundraising goal" /></div>
+              <div className="space-y-2"><Label>Count donations from (optional)</Label>
+                <Input type="date" value={donation.goalStartDate} onChange={(e) => setDonation({ ...donation, goalStartDate: e.target.value })} disabled={!canEdit} />
+                <p className="text-xs text-muted-foreground">Empty = every gateway donation so far.</p>
               </div>
             </div>
           </div>

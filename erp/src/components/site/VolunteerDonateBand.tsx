@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowRight, Heart, HandHeart, ShieldCheck, Sprout, Users } from "lucide-react";
@@ -28,10 +28,19 @@ export interface BandColumn {
   textColor?: string;
 }
 
+/** Fundraising goal shown as a progress bar in the donate column. */
+export interface DonationGoalProgress {
+  title?: string;
+  target: number;
+  raised: number;
+  donations: number;
+}
+
 interface VolunteerDonateBandProps {
   heading?: string;
   description?: string;
   paymentLink?: string;
+  goal?: DonationGoalProgress | null;
   /** Online checkout (Easebuzz). When set, "Donate Now" opens it with the picked amount. */
   onDonate?: (amount: number | null) => void;
   onVolunteer: () => void;
@@ -49,7 +58,66 @@ function columnStyle(col?: BandColumn): CSSProperties | undefined {
   return Object.keys(style).length ? style : undefined;
 }
 
-export function VolunteerDonateBand({ heading, description, paymentLink, onDonate, onVolunteer, volunteer, donate }: VolunteerDonateBandProps) {
+/** "₹ 4,20,000 raised of ₹ 1,00,00,000" bar. Text inherits the column's colour. */
+function GoalProgress({ goal, customText }: { goal: DonationGoalProgress; customText: boolean }) {
+  const pct = goal.target > 0 ? Math.min(100, (goal.raised / goal.target) * 100) : 0;
+  const pctLabel = pct >= 100 ? "100%" : pct >= 1 ? `${Math.floor(pct)}%` : goal.raised > 0 ? "<1%" : "0%";
+  // A gift far smaller than the goal still shows a sliver, so the bar visibly moves.
+  const width = goal.raised > 0 ? Math.max(pct, 1.5) : 0;
+
+  // Grow from empty once the bar scrolls into view.
+  const ref = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return setShown(true);
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setShown(true);
+        io.disconnect();
+      }
+    }, { threshold: 0.4 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  return (
+    <div ref={ref} className="mt-5 rounded-2xl bg-white/10 p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className={cn("text-xs font-semibold uppercase tracking-wider", customText ? "opacity-80" : "text-primary-foreground/85")}>
+          {goal.title || "Our Fundraising Goal"}
+        </p>
+        <p className="text-sm font-extrabold tabular-nums">{pctLabel}</p>
+      </div>
+      <div
+        role="progressbar"
+        aria-label={goal.title || "Fundraising goal"}
+        aria-valuemin={0}
+        aria-valuemax={goal.target}
+        aria-valuenow={Math.min(goal.raised, goal.target)}
+        aria-valuetext={`${formatINR(goal.raised)} raised of ${formatINR(goal.target)}`}
+        className="mt-2.5 h-3 overflow-hidden rounded-full bg-white/20"
+      >
+        <div
+          className="h-full rounded-full bg-[hsl(var(--warning))] transition-[width] duration-1000 ease-out motion-reduce:transition-none"
+          style={{ width: `${shown ? width : 0}%` }}
+        />
+      </div>
+      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs">
+        <p>
+          <span className="text-base font-extrabold tabular-nums">{formatINR(goal.raised)}</span>{" "}
+          <span className={customText ? "opacity-80" : "text-primary-foreground/80"}>raised</span>
+        </p>
+        <p className={cn("tabular-nums", customText ? "opacity-80" : "text-primary-foreground/80")}>
+          of {formatINR(goal.target)} goal
+          {goal.donations > 0 && ` · ${goal.donations.toLocaleString("en-IN")} ${goal.donations === 1 ? "donation" : "donations"}`}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function VolunteerDonateBand({ heading, description, paymentLink, goal, onDonate, onVolunteer, volunteer, donate }: VolunteerDonateBandProps) {
   const bandRef = useRef<HTMLDivElement>(null);
 
   // Scroll-linked widen: the band arrives slightly narrowed and expands to
@@ -175,6 +243,8 @@ export function VolunteerDonateBand({ heading, description, paymentLink, onDonat
         <p className={cn("mt-2 text-sm", dCustomText ? "opacity-80" : "text-primary-foreground/85")}>
           {description || "Be a part of this noble cause. Give Zakat. Earn Rewards."}
         </p>
+
+        {goal && <GoalProgress goal={goal} customText={dCustomText} />}
 
         <div className="mt-5 flex flex-wrap gap-2.5">
           {PRESET_AMOUNTS.map((value) => (

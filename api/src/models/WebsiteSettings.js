@@ -166,7 +166,14 @@ const websiteSettingsSchema = new mongoose.Schema({
     upiId: { type: String, default: '' },
     paymentLink: { type: String, default: '' },
     qrImageUrl: { type: String, default: '' },
-    qrImageKey: { type: String, default: '' }
+    qrImageKey: { type: String, default: '' },
+    // Fundraising goal: a progress bar in the home page's donate card. Progress
+    // counts online (Easebuzz) donations confirmed by the gateway, made on or
+    // after goalStartDate (null = all of them). See easebuzzController.getGoal.
+    goalEnabled: { type: Boolean, default: false },
+    goalAmount: { type: Number, default: 0, min: 0 },
+    goalTitle: { type: String, default: '', trim: true, maxlength: 120 },
+    goalStartDate: { type: Date, default: null }
   },
 
   // Welcome popup shown when the site opens. Every field is optional.

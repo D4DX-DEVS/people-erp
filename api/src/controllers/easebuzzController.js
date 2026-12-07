@@ -138,6 +138,45 @@ exports.getConfig = (req, res) => {
   return ResponseHelper.success(res, { enabled: easebuzz.isEnabledFor(req.franchise) });
 };
 
+/**
+ * GET /api/easebuzz/goal — public: the fundraising goal set under Website
+ * Settings → Donation, and how much the gateway has raised towards it.
+ * Counts only completed Easebuzz donations (a Donation exists only once the
+ * gateway confirmed the payment), so the bar moves with each successful payment.
+ */
+exports.getGoal = async (req, res) => {
+  try {
+    if (!req.franchiseId) return ResponseHelper.success(res, { enabled: false });
+    const site = await WebsiteSettings.findOne({ franchise: req.franchiseId }).select('donation').lean();
+    const d = site?.donation || {};
+    const target = Number(d.goalAmount) || 0;
+    if (!d.goalEnabled || target <= 0) return ResponseHelper.success(res, { enabled: false });
+
+    const [totals] = await Donation.aggregate([
+      {
+        $match: {
+          franchise: req.franchiseId,
+          'paymentDetails.online.gateway': 'easebuzz',
+          status: 'completed',
+          ...(d.goalStartDate && { createdAt: { $gte: new Date(d.goalStartDate) } }),
+        },
+      },
+      { $group: { _id: null, raised: { $sum: '$amount' }, count: { $sum: 1 } } },
+    ]);
+
+    return ResponseHelper.success(res, {
+      enabled: true,
+      title: d.goalTitle || '',
+      target,
+      raised: totals?.raised || 0,
+      donations: totals?.count || 0,
+    });
+  } catch (error) {
+    console.error('[easebuzz] goal error:', error);
+    return ResponseHelper.error(res, 'Failed to load the donation goal', 500);
+  }
+};
+
 /** POST /api/easebuzz/initiate — public: start a donation, returns the checkout URL. */
 exports.initiate = async (req, res) => {
   try {

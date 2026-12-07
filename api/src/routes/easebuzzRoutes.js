@@ -4,6 +4,7 @@ const easebuzzController = require('../controllers/easebuzzController');
 // Public site endpoints — franchise comes from the tenant resolver
 const router = express.Router();
 router.get('/config', easebuzzController.getConfig);
+router.get('/goal', easebuzzController.getGoal);
 router.post('/initiate', easebuzzController.initiate);
 router.get('/status/:txnid', easebuzzController.getStatus);
 router.get('/receipt/:txnid', easebuzzController.getReceipt);
