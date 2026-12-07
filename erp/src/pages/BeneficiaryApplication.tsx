@@ -89,7 +89,6 @@ interface Scheme {
     name: string;
   };
   benefitType: string;
-  maxAmount: number;
   benefitFrequency: string;
   benefitDescription: string;
   applicationDeadline: string;
@@ -313,7 +312,6 @@ export default function BeneficiaryApplication() {
         priority: renewalScheme.priority || 'medium',
         project: renewalScheme.project || { _id: '', name: '' },
         benefitType: renewalScheme.benefitType || '',
-        maxAmount: renewalScheme.maxAmount || 0,
         benefitFrequency: renewalScheme.benefitFrequency || '',
         benefitDescription: renewalScheme.benefitDescription || '',
         applicationDeadline: '',

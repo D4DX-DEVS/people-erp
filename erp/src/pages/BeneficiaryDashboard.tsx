@@ -21,7 +21,6 @@ interface Application {
     _id: string;
     name: string;
     category: string;
-    maxAmount: number;
   };
   status: string;
   submittedAt: string;
@@ -43,7 +42,6 @@ interface SchemeItem {
   name: string;
   description: string;
   category: string;
-  maxAmount: number;
   benefitDescription?: string;
   hasApplied: boolean;
   hasFormConfiguration: boolean;
@@ -694,9 +692,6 @@ export default function BeneficiaryDashboard() {
                         {app.expiryDate && (
                           <p>Expires: {new Date(app.expiryDate).toLocaleDateString()}</p>
                         )}
-                        <p className="font-semibold text-sm text-foreground">
-                          {app.scheme.maxAmount ? `₹${app.scheme.maxAmount.toLocaleString()}` : 'Amount varies'}
-                        </p>
                         <p className="text-xs capitalize">{app.scheme.category}</p>
                       </div>
                       {/* Easy-to-understand status process */}
@@ -822,9 +817,6 @@ export default function BeneficiaryDashboard() {
                     </CardHeader>
                     <CardContent className="px-3 pb-3 flex flex-col flex-1">
                       <div className="space-y-1 text-xs text-muted-foreground flex-1">
-                        <p className="font-semibold text-sm text-foreground">
-                          {scheme.maxAmount ? `₹${scheme.maxAmount.toLocaleString()}` : 'Amount varies'}
-                        </p>
                         <p className="capitalize">{scheme.category}</p>
                         {typeof scheme.daysRemaining === 'number' && scheme.daysRemaining >= 0 && (
                           <p>{scheme.daysRemaining} days remaining</p>

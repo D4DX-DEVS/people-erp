@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, CheckCircle, Clock, XCircle, FileText, Loader2, IndianRupee, Calendar, User, Phone, Download, Eye, ChevronDown, ChevronUp, MapPin } from "lucide-react";
+import { ArrowLeft, CheckCircle, Clock, XCircle, FileText, Loader2, Calendar, User, Phone, Download, Eye, ChevronDown, ChevronUp, MapPin } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { beneficiaryApi } from "@/services/beneficiaryApi";
 import { useOrgLogoUrl } from "@/hooks/useOrgLogoUrl";
@@ -23,7 +23,6 @@ interface ApplicationData {
   submittedAt: string;
   reviewedAt?: string;
   approvedAt?: string;
-  requestedAmount: number;
   approvedAmount?: number;
   location?: {
     district: string | null;
@@ -354,13 +353,6 @@ export default function ApplicationTracking() {
               <div>
                 <p className="text-sm text-muted-foreground">Contact</p>
                 <p className="font-semibold">+91 {phoneNumber}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <IndianRupee className="h-4 w-4 text-muted-foreground" />
-              <div>
-                <p className="text-sm text-muted-foreground">Amount Requested</p>
-                <p className="font-semibold text-lg">₹{application.requestedAmount?.toLocaleString() || 'N/A'}</p>
               </div>
             </div>
             <div className="flex items-center gap-2">

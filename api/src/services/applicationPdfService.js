@@ -187,6 +187,8 @@ class ApplicationPdfService {
    * @param {Object} [options]
    * @param {boolean} [options.includeAdminComments] - add every admin's stage
    *   comments and decision remarks (state / super admin downloads only)
+   * @param {boolean} [options.hideRequestedAmount] - leave the requested amount
+   *   out of the summary (the applicant's own download)
    * @returns {Promise<string>} Path to generated PDF
    */
   async generateFilledApplicationPdf(application, formConfig, options = {}) {
@@ -207,7 +209,7 @@ class ApplicationPdfService {
     this._registerFonts(doc);
 
     this._addHeader(doc, this._formTitle(application.scheme?.name), photo, false);
-    this._renderTable(doc, GRID.map(f => TW * f), this._filledSummaryRows(application));
+    this._renderTable(doc, GRID.map(f => TW * f), this._filledSummaryRows(application, options));
     const fileEntries = this._addFormData(doc, formConfig, formData, false);
     this._addDocumentsTable(doc, fileEntries, application.documents || [], false);
     if (options.includeAdminComments) this._addAdminComments(doc, application);
@@ -392,14 +394,17 @@ class ApplicationPdfService {
 
   // ─── Application summary (unnumbered table under the title) ─────────────────
 
-  _filledSummaryRows(application) {
+  _filledSummaryRows(application, { hideRequestedAmount = false } = {}) {
     const b = application.beneficiary || {};
+    const status = this._formatStatus(application.status);
     const amount = application.requestedAmount
       ? `Rs. ${Number(application.requestedAmount).toLocaleString('en-IN')}` : '—';
     const rows = [
       this._pairRow('Application No.', application.applicationNumber || '—', 'Applied Date', this._formatDate(application.createdAt)),
       this._pairRow('Scheme', application.scheme?.name || '—', 'Project', application.project?.name || '—'),
-      this._pairRow('Status', this._formatStatus(application.status), 'Requested Amount', amount)
+      hideRequestedAmount
+        ? this._spanRow('Status', status)
+        : this._pairRow('Status', status, 'Requested Amount', amount)
     ];
     if (b.name || b.phone) rows.push(this._pairRow('Applicant', b.name || '—', 'Phone', b.phone || '—'));
     const location = [application.unit?.name, application.area?.name, application.district?.name]

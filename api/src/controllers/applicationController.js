@@ -2726,7 +2726,11 @@ const downloadApplicationPdf = async (req, res) => {
       formConfig = await FormConfiguration.findOne({ scheme: schemeId, isRenewalForm: false });
     }
 
-    const filePath = await applicationPdfService.generateFilledApplicationPdf(application, formConfig, { includeAdminComments });
+    // The requested amount is for the office only — left off the applicant's copy
+    const filePath = await applicationPdfService.generateFilledApplicationPdf(application, formConfig, {
+      includeAdminComments,
+      hideRequestedAmount: isBeneficiary
+    });
 
     const fileName = `Application_${application.applicationNumber || id}.pdf`;
     res.setHeader('Content-Type', 'application/pdf');

@@ -44,7 +44,7 @@ class BeneficiaryApplicationController {
         .populate('project', 'name')
         .select(`
           name description category priority project
-          benefits.type benefits.amount benefits.frequency benefits.description
+          benefits.type benefits.frequency benefits.description
           eligibility.incomeLimit eligibility.ageRange eligibility.gender eligibility.documents
           applicationSettings.startDate applicationSettings.endDate applicationSettings.maxApplications
           applicationSettings.requiresInterview applicationSettings.allowMultipleApplications
@@ -136,7 +136,6 @@ class BeneficiaryApplicationController {
             
             // Benefit information
             benefitType: scheme.benefits.type,
-            maxAmount: scheme.benefits.amount,
             benefitFrequency: scheme.benefits.frequency,
             benefitDescription: scheme.benefits.description,
             
@@ -231,7 +230,7 @@ class BeneficiaryApplicationController {
         .populate('project', 'name description')
         .select(`
           name description category priority
-          benefits.type benefits.amount benefits.frequency benefits.description
+          benefits.type benefits.frequency benefits.description
           eligibility.incomeLimit eligibility.ageRange eligibility.gender eligibility.documents
           applicationSettings.startDate applicationSettings.endDate applicationSettings.maxApplications
           applicationSettings.requiresInterview applicationSettings.allowMultipleApplications
@@ -331,7 +330,6 @@ class BeneficiaryApplicationController {
           
           // Benefit information
           benefitType: scheme.benefits.type,
-          maxAmount: scheme.benefits.amount,
           benefitFrequency: scheme.benefits.frequency,
           benefitDescription: scheme.benefits.description,
           
@@ -565,7 +563,7 @@ class BeneficiaryApplicationController {
           })();
 
           await existingApplication.populate([
-            { path: 'scheme', select: 'name category benefits' },
+            { path: 'scheme', select: 'name category' },
             { path: 'beneficiary', select: 'name phone' }
           ]);
 
@@ -580,7 +578,6 @@ class BeneficiaryApplicationController {
               applicationNumber: existingApplication.applicationNumber,
               scheme: existingApplication.scheme,
               status: existingApplication.status,
-              requestedAmount: existingApplication.requestedAmount,
               submittedAt: existingApplication.submittedAt || existingApplication.createdAt,
               convertedFromDraft: true
             }
@@ -777,7 +774,7 @@ class BeneficiaryApplicationController {
 
       // Populate the response
       await application.populate([
-        { path: 'scheme', select: 'name category benefits' },
+        { path: 'scheme', select: 'name category' },
         { path: 'beneficiary', select: 'name phone' }
       ]);
 
@@ -794,7 +791,6 @@ class BeneficiaryApplicationController {
           applicationNumber: application.applicationNumber,
           scheme: application.scheme,
           status: application.status,
-          requestedAmount: application.requestedAmount,
           submittedAt: application.submittedAt || application.createdAt,
           eligibilityScore: application.eligibilityScore?.totalPoints > 0 ? {
             percentage: application.eligibilityScore.percentage,
@@ -846,7 +842,7 @@ class BeneficiaryApplicationController {
 
       const applications = await Application.find(query)
         .select('-formData')
-        .populate('scheme', 'name category benefits')
+        .populate('scheme', 'name category')
         .populate('district', 'name')
         .populate('area', 'name')
         .populate('unit', 'name')
@@ -865,12 +861,10 @@ class BeneficiaryApplicationController {
           scheme: {
             _id: scheme._id || null,
             name: scheme.name || 'Unknown Scheme',
-            category: scheme.category || 'general',
-            maxAmount: scheme.benefits?.amount || 0
+            category: scheme.category || 'general'
           },
           status: app.status,
           submittedAt: app.submittedAt || app.createdAt,
-          requestedAmount: app.requestedAmount,
           location: {
             district: app.district?.name || null,
             area: app.area?.name || null,
@@ -919,7 +913,9 @@ class BeneficiaryApplicationController {
         beneficiary: beneficiary._id,
         ...buildFranchiseReadFilter(req)
       })
-        .populate('scheme', 'name description category benefits eligibility')
+        // The requested amount is for the office only — applicants never see it
+        .select('-requestedAmount')
+        .populate('scheme', 'name description category eligibility')
         .populate('reviewedBy', 'name role')
         .populate('approvedBy', 'name role');
 
@@ -945,12 +941,12 @@ class BeneficiaryApplicationController {
 
       // Find application by applicationNumber (not applicationId)
       const application = await Application.findOne({ applicationNumber: applicationId, ...buildFranchiseReadFilter(req) })
-        .populate('scheme', 'name category benefits')
+        .populate('scheme', 'name category')
         .populate('beneficiary', 'name phone')
         .populate('district', 'name')
         .populate('area', 'name')
         .populate('unit', 'name')
-        .select('applicationNumber scheme beneficiary status createdAt submittedAt reviewedAt approvedAt requestedAmount approvedAmount district area unit interview');
+        .select('applicationNumber scheme beneficiary status createdAt submittedAt reviewedAt approvedAt approvedAmount district area unit interview');
 
       if (!application) {
         return ResponseHelper.error(res, 'Application not found', 404);
@@ -975,7 +971,6 @@ class BeneficiaryApplicationController {
         submittedAt: application.submittedAt || application.createdAt,
         reviewedAt: application.reviewedAt,
         approvedAt: application.approvedAt,
-        requestedAmount: application.requestedAmount,
         approvedAmount: application.approvedAmount,
         location: {
           district: application.district?.name || null,
@@ -1239,8 +1234,7 @@ class BeneficiaryApplicationController {
           renewalStatus: application.renewalStatus,
           expiryDate: application.expiryDate,
           renewalNumber: application.renewalNumber,
-          approvedAmount: application.approvedAmount,
-          requestedAmount: application.requestedAmount
+          approvedAmount: application.approvedAmount
         },
         scheme: {
           _id: scheme._id,

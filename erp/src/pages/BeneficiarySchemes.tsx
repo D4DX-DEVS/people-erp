@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, Search, FileText, Calendar, IndianRupee, Users, Clock, Loader2, CheckCircle, AlertCircle } from "lucide-react";
+import { ArrowLeft, Search, FileText, Calendar, Users, Clock, Loader2, CheckCircle, AlertCircle } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { beneficiaryApi } from "@/services/beneficiaryApi";
 import { useConfig } from "@/contexts/ConfigContext";
@@ -23,7 +23,6 @@ interface Scheme {
     name: string;
   };
   benefitType: string;
-  maxAmount: number;
   benefitFrequency: string;
   benefitDescription: string;
   applicationDeadline: string;
@@ -286,13 +285,6 @@ export default function BeneficiarySchemes() {
 
                 {/* Key Information */}
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-sm">
-                    <IndianRupee className="h-4 w-4 text-green-600" />
-                    <span className="font-semibold">
-                      {scheme.benefitFrequency === 'one_time' ? 'Up to' : 'Per ' + scheme.benefitFrequency.replace('_', ' ')} ₹{scheme.maxAmount?.toLocaleString() || 'Amount varies'}
-                    </span>
-                  </div>
-                  
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Users className="h-4 w-4" />
                     <span>{scheme.beneficiariesCount} beneficiaries</span>

@@ -43,7 +43,6 @@ interface Scheme {
     name: string;
   };
   benefitType: string;
-  maxAmount: number;
   benefitFrequency: string;
   benefitDescription: string;
   applicationDeadline: string;
@@ -70,7 +69,6 @@ interface Application {
     _id: string;
     name: string;
     category: string;
-    maxAmount: number;
   };
   status: string;
   submittedAt: string;
