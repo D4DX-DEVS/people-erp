@@ -18,6 +18,15 @@
   background-color: color-mix(in srgb, hsl(var(--primary)) 35%, black);
 }
 
+/* Desktop footer card: the same dark brand base, lit from the upper left with
+   a faint second-brand-colour glow in the lower right. */
+.site-footer-card {
+  background:
+    radial-gradient(ellipse 50% 95% at 30% 0%, color-mix(in srgb, hsl(var(--primary)) 32%, transparent), transparent 72%),
+    radial-gradient(ellipse 38% 80% at 100% 100%, color-mix(in srgb, hsl(var(--brand-lime)) 12%, transparent), transparent 70%),
+    color-mix(in srgb, hsl(var(--primary)) 35%, black);
+}
+
 /* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
 All colors MUST be HSL.
 */
