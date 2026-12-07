@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type TouchEvent as ReactTouchEvent } from "react";
 import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -74,6 +74,23 @@ export function HeroBannerSlider({ banners, hero }: HeroBannerSliderProps) {
     if (index >= count) setIndex(0);
   }, [index, count]);
 
+  // Swipe between slides on touch screens. Only a mostly-horizontal drag
+  // counts, so scrolling the page past the hero never flips a slide.
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = (e: ReactTouchEvent) => {
+    const t = e.touches[0];
+    touchStart.current = { x: t.clientX, y: t.clientY };
+  };
+  const onTouchEnd = (e: ReactTouchEvent) => {
+    const from = touchStart.current;
+    touchStart.current = null;
+    if (!from || !multiple) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - from.x;
+    const dy = t.clientY - from.y;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+  };
+
   const open = (link?: string) => {
     if (!link) return;
     if (/^https?:\/\//i.test(link)) window.open(link, "_blank", "noopener");
@@ -91,6 +108,8 @@ export function HeroBannerSlider({ banners, hero }: HeroBannerSliderProps) {
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
     >
       {/* Fills the pinned .site-hero frame (100svh on desktop): the image
           keeps its shape via object-cover, so the headline never lands on a
@@ -130,7 +149,7 @@ export function HeroBannerSlider({ banners, hero }: HeroBannerSliderProps) {
 
         {/* Copy. Keyed on the index so each slide's text animates in. */}
         <div className="absolute inset-0">
-          <div className="container mx-auto flex h-full max-w-6xl items-center px-4">
+          <div className={cn("container mx-auto flex h-full max-w-6xl items-center px-4", multiple && "pb-12 sm:pb-0")}>
             <div key={index} className="max-w-xl space-y-4 text-white">
               {(banners[index]?.title || hero?.title) && (
                 hero?.titleStyle?.hidden ? (
@@ -195,19 +214,38 @@ export function HeroBannerSlider({ banners, hero }: HeroBannerSliderProps) {
               <ChevronRight className="h-5 w-5" />
             </button>
 
-            <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 gap-2">
-              {banners.map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => setIndex(i)}
-                  aria-label={`Go to slide ${i + 1}`}
-                  aria-current={i === index}
-                  className={cn(
-                    "h-2 rounded-full transition-all",
-                    i === index ? "w-8 bg-white" : "w-2 bg-white/50 hover:bg-white/80",
-                  )}
-                />
-              ))}
+            {/* Phones get their own previous/next buttons in this row: the
+                edge arrows above are desktop-only, where they don't sit on
+                top of the copy. */}
+            <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 sm:bottom-4">
+              <button
+                onClick={() => go(-1)}
+                aria-label="Previous slide"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-foreground/80 shadow-md transition active:scale-95 sm:hidden"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <div className="flex gap-2">
+                {banners.map((_, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setIndex(i)}
+                    aria-label={`Go to slide ${i + 1}`}
+                    aria-current={i === index}
+                    className={cn(
+                      "h-2 rounded-full transition-all",
+                      i === index ? "w-8 bg-white" : "w-2 bg-white/50 hover:bg-white/80",
+                    )}
+                  />
+                ))}
+              </div>
+              <button
+                onClick={() => go(1)}
+                aria-label="Next slide"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-foreground/80 shadow-md transition active:scale-95 sm:hidden"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
             </div>
           </>
         )}

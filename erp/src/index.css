@@ -475,6 +475,11 @@ html.compact-ui table {
 @media (max-width: 767px) {
   .site-hero {
     position: relative;
+    /* The sticky `top` offset must go with the pin: on a relative box it
+       shifts the hero down by the header's height, opening a gap under the
+       header and sliding the hero's bottom strip (the slide dots) under the
+       page body that follows. */
+    top: auto;
     height: auto;
     overflow: visible;
     display: block;

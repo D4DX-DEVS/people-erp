@@ -421,7 +421,10 @@ export default function LocationMap({
   }, [!!preview, preview?.lat, preview?.lng, preview?.focus]);
 
   return (
-    <div className={cn("relative h-full w-full", className)}>
+    // `isolate`: Leaflet stacks its panes and controls at z-index 400–1000,
+    // which otherwise rise above the sticky site header and the mobile bottom
+    // bar while the map scrolls under them. A stacking context keeps them inside.
+    <div className={cn("relative isolate h-full w-full", className)}>
       <div
         ref={elRef}
         className={cn("lm-map", streetLayer && "lm-map--street")}
