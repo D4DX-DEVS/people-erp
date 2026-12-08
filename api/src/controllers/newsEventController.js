@@ -3,6 +3,8 @@ const ResponseHelper = require('../utils/responseHelper');
 const { uploadToSpaces, deleteFromSpaces, extractKeyFromUrl } = require('../utils/s3Upload');
 const { buildFranchiseReadFilter, buildFranchiseMatchStage, getWriteFranchiseId } = require('../utils/franchiseFilterHelper');
 
+const NEWS_CATEGORIES = NewsEvent.schema.path('category').enumValues;
+
 class NewsEventController {
   /**
    * Get all news/events
@@ -50,25 +52,31 @@ class NewsEventController {
    */
   async getPublic(req, res) {
     try {
-      const { page = 1, limit = 10, category } = req.query;
+      // Public route: whitelist query params before they reach the filter
+      // (qs turns `?category[$ne]=x` into an operator object).
+      const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+      const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
       const skip = (page - 1) * limit;
+      const { category } = req.query;
 
-      const query = { status: 'published' };
-      if (category) query.category = category;
+      const query = { status: 'published', ...buildFranchiseReadFilter(req) };
+      if (typeof category === 'string' && NEWS_CATEGORIES.includes(category)) {
+        query.category = category;
+      }
 
       const newsEvents = await NewsEvent.find(query)
         .select('-createdBy -updatedBy -__v')
         .sort({ publishDate: -1 })
         .skip(skip)
-        .limit(parseInt(limit));
+        .limit(limit);
 
       const total = await NewsEvent.countDocuments(query);
 
       return ResponseHelper.success(res, {
         newsEvents,
         pagination: {
-          page: parseInt(page),
-          limit: parseInt(limit),
+          page,
+          limit,
           total,
           pages: Math.ceil(total / limit)
         }
