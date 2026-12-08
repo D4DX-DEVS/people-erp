@@ -635,7 +635,9 @@ class DonationController {
       const { limit = 20 } = req.query;
 
       const recentDonations = await Donation.find({
-        status: 'completed'
+        status: 'completed',
+        // Multi-tenant: only the current franchise (or a cross-franchise admin's own set)
+        ...buildFranchiseReadFilter(req)
       })
         .populate('donor', 'name email phone type category')
         .populate('project', 'name code')
@@ -668,8 +670,11 @@ class DonationController {
         project: donation.project?.name,
         scheme: donation.scheme?.name,
         method: donation.method || 'online',
+        purpose: donation.purpose,
         status: donation.status,
         date: donation.createdAt,
+        // The ERP's Donation type (and its lists) read createdAt
+        createdAt: donation.createdAt,
         completedAt: donation.timeline?.completedAt
       }));
 

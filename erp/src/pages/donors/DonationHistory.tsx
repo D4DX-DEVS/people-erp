@@ -39,6 +39,12 @@ export default function DonationHistory() {
     }),
   });
 
+  /** The donation's date, or a dash when the record has none (never "Invalid Date"). */
+  const formatDate = (value?: string) => {
+    const d = value ? new Date(value) : null;
+    return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString() : '—';
+  };
+
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
@@ -182,7 +188,7 @@ export default function DonationHistory() {
                         <div className="flex items-center gap-4 text-sm text-muted-foreground">
                           <span className="flex items-center gap-1">
                             <Calendar className="h-3 w-3" />
-                            {new Date(donation.createdAt).toLocaleDateString()}
+                            {formatDate(donation.createdAt || donation.completedAt)}
                           </span>
                           <span>Method: {donation.method}</span>
                           <span>Purpose: {donation.purpose}</span>

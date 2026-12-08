@@ -858,6 +858,11 @@ class DonorController {
       const limitNum = parseInt(limit);
       const skip = (pageNum - 1) * limitNum;
 
+      // Multi-tenant: only the current franchise (or a cross-franchise admin's
+      // own set). ObjectIds, because the summary below is an aggregate, which
+      // does not cast strings.
+      Object.assign(filter, buildFranchiseMatchStage(req));
+
       // Get donations with pagination
       const [donations, total] = await Promise.all([
         Donation.find(filter)
@@ -884,6 +889,8 @@ class DonorController {
         method: donation.method,
         status: donation.status,
         purpose: donation.purpose,
+        // The ERP's Donation type (and its lists) read createdAt
+        createdAt: donation.createdAt || donation.timeline?.createdAt,
         
         // Donor information (handle anonymous donations)
         donor: donation.donor ? {

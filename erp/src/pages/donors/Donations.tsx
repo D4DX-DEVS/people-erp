@@ -25,6 +25,12 @@ export default function Donations() {
   // Get recent donations (last 20)
   const { data: donationsData, isLoading } = useRecentDonations(20);
 
+  /** The donation's date, or a dash when the record has none (never "Invalid Date"). */
+  const formatDate = (value?: string) => {
+    const d = value ? new Date(value) : null;
+    return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString() : '—';
+  };
+
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
@@ -229,7 +235,7 @@ export default function Donations() {
                           {donation.donor?.name || 'Anonymous Donor'}
                         </h4>
                         <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                          <span>{new Date(donation.createdAt).toLocaleDateString()}</span>
+                          <span>{formatDate(donation.createdAt || donation.completedAt)}</span>
                           <span>Method: {donation.method}</span>
                           <span>Purpose: {donation.purpose}</span>
                           {donation.donationNumber && <span>#{donation.donationNumber}</span>}
