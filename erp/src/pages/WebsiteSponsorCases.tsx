@@ -15,6 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useRBAC } from '@/hooks/useRBAC';
 import { sponsorCases } from '@/lib/api';
 import SponsorCaseTableEditor, { type EditorRow, toEditorRows } from '@/components/site/SponsorCaseTableEditor';
+import SponsorCasePasteDialog from '@/components/site/SponsorCasePasteDialog';
 import SponsorshipsList from '@/components/site/SponsorshipsList';
 import { DONATE_PAGE_PATH } from '@/types/donatePage';
 import {
@@ -43,6 +44,7 @@ export default function WebsiteSponsorCases() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState('table');
+  const [pasteOpen, setPasteOpen] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -243,6 +245,24 @@ export default function WebsiteSponsorCases() {
             disabled={!canWrite}
             onColumnsChange={(columns) => update({ columns })}
             onRowsChange={updateRows}
+            onPasteRows={() => setPasteOpen(true)}
+          />
+
+          <SponsorCasePasteDialog
+            open={pasteOpen}
+            onOpenChange={setPasteOpen}
+            columns={settings.columns}
+            rowCount={rows.length}
+            onImport={(columns, pasted) => {
+              // Pasted headings can replace the columns: keep the amount column
+              // pointing at one that still exists, or one named like an amount.
+              const amountColumn = columns.some((c) => c.key === settings.amountColumn)
+                ? settings.amountColumn
+                : columns.find((c) => /amount|തുക/i.test(c.label))?.key || '';
+              update({ columns, amountColumn });
+              updateRows([...rows, ...pasted]);
+              toast({ title: `${pasted.length} case${pasted.length === 1 ? '' : 's'} added`, description: 'Check them, then save to publish.' });
+            }}
           />
 
           {canWrite && (

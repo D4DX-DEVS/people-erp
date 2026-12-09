@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Eye, HandHeart, Loader2, Mail, MapPin, Phone, Search, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Download, Eye, FileSpreadsheet, FileText, HandHeart, Loader2, Mail, MapPin, Phone, Search, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -11,6 +11,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -61,6 +62,7 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
   const [viewing, setViewing] = useState<Sponsorship | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'cancel' | 'delete'; item: Sponsorship } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<'xlsx' | 'pdf' | null>(null);
 
   // Search waits for a pause in typing.
   useEffect(() => {
@@ -147,6 +149,31 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
       <StatusBadge status={item.status} />
     );
 
+  const exportScope = [
+    status === 'all' ? 'All sponsorships' : SPONSORSHIP_STATUS_LABELS[status],
+    query ? `matching "${query}"` : '',
+    data ? `(${data.pagination.total})` : '',
+  ].filter(Boolean).join(' ');
+
+  const runExport = async (format: 'xlsx' | 'pdf') => {
+    setExporting(format);
+    try {
+      const { blob, filename } = await sponsorCases.exportSponsorships(format, { status: status === 'all' ? '' : status, q: query });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      toast({ title: 'Export failed', description: err instanceof Error ? err.message : 'Could not export sponsorships', variant: 'destructive' });
+    } finally {
+      setExporting(null);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -165,14 +192,38 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
             </Button>
           ))}
         </div>
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search no., name, mobile, email, case…"
-            className="pl-9"
-          />
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search no., name, mobile, email, case…"
+              className="pl-9"
+            />
+          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="outline" className="shrink-0" disabled={!!exporting || !data || data.pagination.total === 0}>
+                {exporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+                Export
+                <ChevronDown className="ml-1.5 h-3.5 w-3.5 opacity-60" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuLabel className="font-normal">
+                <span className="block text-xs text-muted-foreground">Exports the list as filtered now</span>
+                <span className="block font-medium">{exportScope}</span>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => runExport('xlsx')}>
+                <FileSpreadsheet className="mr-2 h-4 w-4 text-emerald-600" />Excel sheet (.xlsx)
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => runExport('pdf')}>
+                <FileText className="mr-2 h-4 w-4 text-red-600" />PDF
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 

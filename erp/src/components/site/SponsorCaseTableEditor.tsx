@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BadgeCheck, Plus, Trash2 } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BadgeCheck, ClipboardPaste, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -48,6 +48,8 @@ interface Props {
   disabled?: boolean;
   onColumnsChange: (columns: SponsorCaseColumn[]) => void;
   onRowsChange: (rows: EditorRow[]) => void;
+  /** Opens the "paste from Excel" dialog. */
+  onPasteRows?: () => void;
 }
 
 type Pending = { kind: 'column'; index: number } | { kind: 'row'; index: number } | null;
@@ -57,7 +59,7 @@ type Pending = { kind: 'column'; index: number } | { kind: 'row'; index: number 
  * "Sponsor a Case" table. The Action column is added on the website itself.
  */
 export default function SponsorCaseTableEditor({
-  columns, rows, actionHeader, sponsored, disabled, onColumnsChange, onRowsChange,
+  columns, rows, actionHeader, sponsored, disabled, onColumnsChange, onRowsChange, onPasteRows,
 }: Props) {
   const [pending, setPending] = useState<Pending>(null);
 
@@ -172,9 +174,16 @@ export default function SponsorCaseTableEditor({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-base">Cases ({rows.length})</CardTitle>
             {!disabled && (
-              <Button type="button" size="sm" variant="outline" onClick={addRow} disabled={rows.length >= MAX_ROWS}>
-                <Plus className="mr-1 h-4 w-4" />Add row
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {onPasteRows && (
+                  <Button type="button" size="sm" variant="outline" onClick={onPasteRows} disabled={rows.length >= MAX_ROWS}>
+                    <ClipboardPaste className="mr-1 h-4 w-4" />Paste from Excel
+                  </Button>
+                )}
+                <Button type="button" size="sm" variant="outline" onClick={addRow} disabled={rows.length >= MAX_ROWS}>
+                  <Plus className="mr-1 h-4 w-4" />Add row
+                </Button>
+              </div>
             )}
           </div>
           <p className="text-sm text-muted-foreground">
@@ -185,7 +194,7 @@ export default function SponsorCaseTableEditor({
         <CardContent>
           {rows.length === 0 ? (
             <div className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
-              No cases yet.{!disabled && ' Use "Add row" to add the first one.'}
+              No cases yet.{!disabled && ' Use "Add row" to add one, or "Paste from Excel" to bring in a whole sheet.'}
             </div>
           ) : (
             <div className="overflow-x-auto rounded-lg border">

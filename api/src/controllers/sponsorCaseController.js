@@ -3,6 +3,8 @@ const Counter = require('../models/Counter');
 const SponsorCaseTable = require('../models/SponsorCaseTable');
 const Sponsorship = require('../models/Sponsorship');
 const { buildFranchiseReadFilter } = require('../utils/franchiseFilterHelper');
+const orgConfig = require('../config/orgConfig');
+const exporter = require('../services/sponsorshipExportService');
 
 const { STATUSES } = Sponsorship;
 const MAX_COLUMNS = 12;
@@ -365,20 +367,26 @@ exports.save = async (req, res) => {
  * Admin: sponsorship submissions, newest first, with status counts.
  * GET /api/sponsor-cases/sponsorships?page=1&limit=20&status=new&q=
  */
+/** The admin list's status filter and search, shared by the list and its exports. */
+function sponsorshipFilter(req) {
+  const scope = buildFranchiseReadFilter(req);
+  const filter = { ...scope };
+  const status = typeof req.query.status === 'string' && STATUSES.includes(req.query.status) ? req.query.status : '';
+  if (status) filter.status = status;
+
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+  if (q) {
+    const rx = new RegExp(escapeRegex(q), 'i');
+    const or = [{ name: rx }, { mobile: rx }, { email: rx }, { city: rx }, { country: rx }, { 'caseDetails.value': rx }];
+    if (/^\d+$/.test(q)) or.push({ sponsorNumber: Number(q) });
+    filter.$or = or;
+  }
+  return { scope, filter, status, q };
+}
+
 exports.listSponsorships = async (req, res) => {
   try {
-    const scope = buildFranchiseReadFilter(req);
-    const filter = { ...scope };
-    const status = typeof req.query.status === 'string' ? req.query.status : '';
-    if (STATUSES.includes(status)) filter.status = status;
-
-    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
-    if (q) {
-      const rx = new RegExp(escapeRegex(q), 'i');
-      const or = [{ name: rx }, { mobile: rx }, { email: rx }, { city: rx }, { country: rx }, { 'caseDetails.value': rx }];
-      if (/^\d+$/.test(q)) or.push({ sponsorNumber: Number(q) });
-      filter.$or = or;
-    }
+    const { scope, filter } = sponsorshipFilter(req);
 
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), LIST_LIMIT_MAX);
     const total = await Sponsorship.countDocuments(filter);
@@ -412,6 +420,39 @@ exports.listSponsorships = async (req, res) => {
  * fails if the case has been sponsored by someone else since.
  * PATCH /api/sponsor-cases/sponsorships/:id
  */
+const EXPORT_LIMIT = 10000;
+
+exports.exportSponsorships = async (req, res) => {
+  const format = req.query.format === 'pdf' ? 'pdf' : 'xlsx';
+  try {
+    const { filter, status, q } = sponsorshipFilter(req);
+    const items = await Sponsorship.find(filter)
+      .sort({ sponsorNumber: 1 })
+      .limit(EXPORT_LIMIT)
+      .populate('handledBy', 'name')
+      .lean();
+
+    const meta = {
+      orgName: req.franchise?.displayName || req.franchise?.name || orgConfig.displayName || 'Sponsorships',
+      filterLabel: status ? exporter.STATUS_LABELS[status] : 'All sponsorships',
+      search: q,
+    };
+    const stamp = new Date().toISOString().slice(0, 10);
+    const name = `sponsorships-${status || 'all'}-${stamp}.${format}`;
+    const buffer = format === 'pdf' ? await exporter.buildPdf(items, meta) : await exporter.buildWorkbook(items, meta);
+
+    res.setHeader('Content-Type', format === 'pdf'
+      ? 'application/pdf'
+      : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+    res.setHeader('Content-Length', buffer.length);
+    res.end(buffer);
+  } catch (error) {
+    console.error('Export sponsorships error:', error);
+    res.status(500).json({ success: false, message: 'Failed to export sponsorships', error: error.message });
+  }
+};
+
 exports.updateSponsorship = async (req, res) => {
   try {
     const { id } = req.params;

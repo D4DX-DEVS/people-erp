@@ -2627,6 +2627,29 @@ export const sponsorCases = {
     apiClient.request<Sponsorship>(`/sponsor-cases/sponsorships/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   removeSponsorship: (id: string) =>
     apiClient.request<null>(`/sponsor-cases/sponsorships/${id}`, { method: 'DELETE' }),
+  /** The admin list as an Excel or PDF file, with the same status filter and search. */
+  exportSponsorships: async (format: 'xlsx' | 'pdf', params: { status?: string; q?: string }): Promise<{ blob: Blob; filename: string }> => {
+    const baseUrl = import.meta.env.VITE_API_URL || '/api/v1';
+    const query = new URLSearchParams({ format });
+    Object.entries(params).forEach(([key, value]) => {
+      if (value) query.set(key, value);
+    });
+    const franchiseFilter = localStorage.getItem('crossFranchiseFilter');
+    if (franchiseFilter) query.set('franchiseFilter', franchiseFilter);
+    const headers: Record<string, string> = { Authorization: `Bearer ${localStorage.getItem('token')}` };
+    const slug = getFranchiseSlug();
+    if (slug) headers['X-Franchise-Slug'] = slug;
+    const response = await fetch(`${baseUrl}/sponsor-cases/sponsorships/export?${query.toString()}`, { headers });
+    const type = response.headers.get('content-type') || '';
+    if (!response.ok || type.includes('json') || type.includes('html')) {
+      let message = 'Could not export sponsorships';
+      if (type.includes('json')) message = (await response.json().catch(() => null))?.message || message;
+      throw new Error(message);
+    }
+    // Named here: Content-Disposition is not readable cross-origin (not a CORS-exposed header).
+    const day = new Date().toLocaleDateString('en-CA');
+    return { blob: await response.blob(), filename: `sponsorships-${params.status || 'all'}-${day}.${format}` };
+  },
 };
 
 // Application Configuration API
