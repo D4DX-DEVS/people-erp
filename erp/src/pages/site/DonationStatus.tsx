@@ -82,7 +82,11 @@ export default function DonationStatus() {
           </div>
         ) : data.status === "success" ? (
           <Result icon={<CheckCircle2 className="h-12 w-12 text-emerald-600" />} title="Thank you for your donation!">
-            Your donation of <strong className="text-foreground">{formatINR(data.amount)}</strong> was received.
+            {data.sponsorNumber != null ? (
+              <>Your sponsorship payment of <strong className="text-foreground">{formatINR(data.amount)}</strong> was received. Sponsor No. {data.sponsorNumber} is marked as paid.</>
+            ) : (
+              <>Your donation of <strong className="text-foreground">{formatINR(data.amount)}</strong> was received.</>
+            )}
           </Result>
         ) : data.final ? (
           <Result icon={<XCircle className="h-12 w-12 text-destructive" />} title="Payment not completed">
@@ -98,6 +102,7 @@ export default function DonationStatus() {
           <div className="mt-6 rounded-2xl bg-muted/50 px-4 py-2">
             <Detail label="Amount" value={formatINR(data.amount)} />
             <Detail label="Donation No." value={data.donationNumber} />
+            {data.sponsorNumber != null && <Detail label="Sponsor No." value={String(data.sponsorNumber)} />}
             <Detail label="Payment ID" value={data.easepayid} />
             <Detail label="Payment mode" value={data.mode} />
             <Detail label="Reference" value={data.txnid} />

@@ -23,6 +23,8 @@ const isId = (value) => typeof value === 'string' && mongoose.Types.ObjectId.isV
 const userId = (req) => (req.user?.id && mongoose.Types.ObjectId.isValid(req.user.id) ? req.user.id : undefined);
 const round2 = (n) => Math.round(n * 100) / 100;
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const toPaise = (n) => Math.round(n * 100);
+const inr = (n) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
 /** The schema defaults as a plain object — what a franchise without a saved table gets. */
 function defaultTable() {
@@ -44,11 +46,110 @@ async function loadTable(franchiseId) {
     .lean();
 }
 
-/** row id → its active sponsorship (one at most, by the unique index). */
-async function activeByRow(franchiseId, select = 'row') {
-  const list = await Sponsorship.find({ franchise: franchiseId || null, active: true }).select(select).lean();
-  return new Map(list.map((s) => [String(s.row), s]));
+// ── Funding: a case can take many sponsors ─────────────────────────────────
+
+/**
+ * The number in a cell such as "₹12,00,000", "48,000" or "Rs. 6000/-", or
+ * null when there is none. Same rule as amountFromCell on the website.
+ */
+function amountFromCell(text) {
+  if (typeof text !== 'string' || !text) return null;
+  const match = text.replace(/,/g, '').match(/\d+(\.\d+)?/);
+  if (!match) return null;
+  const n = Number(match[0]);
+  return Number.isFinite(n) && n >= 1 ? Math.round(n) : null;
 }
+
+/** What a case needs in all, read from the table's amount column; null when it names none. */
+function targetOf(table, row) {
+  return table.amountColumn ? amountFromCell(cellsOf(row)[table.amountColumn]) : null;
+}
+
+/** row id → { pledged, count, sponsors } over the active sponsorships (every row, or one). */
+async function pledgesByRow(franchiseId, rowId, select = 'row amount') {
+  const filter = { franchise: franchiseId || null, active: true };
+  if (rowId) filter.row = rowId;
+  const list = await Sponsorship.find(filter).select(select).sort({ sponsorNumber: 1 }).lean();
+  const byRow = new Map();
+  for (const s of list) {
+    const key = String(s.row);
+    const entry = byRow.get(key) || { pledged: 0, count: 0, sponsors: [] };
+    entry.pledged = round2(entry.pledged + s.amount);
+    entry.count += 1;
+    entry.sponsors.push(s);
+    byRow.set(key, entry);
+  }
+  return byRow;
+}
+
+/**
+ * A case's funding. With an amount, it stays open until the active pledges
+ * reach it; without one, the first sponsor closes it (nothing to count down).
+ */
+function fundingOf(target, entry) {
+  const pledged = entry?.pledged || 0;
+  const sponsorCount = entry?.count || 0;
+  if (target == null) return { target: null, pledged, remaining: null, sponsorCount, sponsored: sponsorCount > 0 };
+  const remaining = Math.max(0, toPaise(target) - toPaise(pledged)) / 100;
+  // Under ₹1 left cannot be pledged (the minimum), so that counts as covered.
+  return { target, pledged, remaining, sponsorCount, sponsored: remaining < 1 };
+}
+
+/** Why `amount` cannot be pledged on a case with this funding, or null when it can. */
+function pledgeProblem(funding, amount) {
+  if (funding.sponsored) return { code: 'ALREADY_SPONSORED', message: 'This case has just been fully sponsored. Please choose another one.' };
+  if (funding.remaining != null && toPaise(amount) > toPaise(funding.remaining)) {
+    return { code: 'AMOUNT_TOO_HIGH', message: `This case needs only ${inr(funding.remaining)} more. Please lower your amount.` };
+  }
+  return null;
+}
+
+// ── Per-case lock ──────────────────────────────────────────────────────────
+// "Is there room for this pledge?" and the insert must not interleave with
+// another visitor's, or two pledges could together overshoot the case. A
+// short lease in the counters collection (seq = lease expiry, epoch ms)
+// serialises them per case across API instances; a crashed holder's lease
+// simply runs out.
+const LOCK_LEASE_MS = 10000;
+const LOCK_WAIT_MS = 5000;
+
+async function withCaseLock(rowId, work) {
+  const key = `sponsorcase_lock_${rowId}`;
+  const giveUpAt = Date.now() + LOCK_WAIT_MS;
+  let lease;
+  for (;;) {
+    const now = Date.now();
+    try {
+      // Held (lease in the future) → no match → the upsert's insert hits the
+      // existing _id → E11000. Free or expired → this caller takes it.
+      const doc = await Counter.findOneAndUpdate(
+        { _id: key, seq: { $lt: now } },
+        { $set: { seq: now + LOCK_LEASE_MS } },
+        { upsert: true, new: true }
+      ).setOptions({ bypassFranchise: true });
+      lease = doc.seq;
+      break;
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+    }
+    if (Date.now() > giveUpAt) throw Object.assign(new Error('Case is busy'), { code: 'CASE_BUSY' });
+    await new Promise((resolve) => setTimeout(resolve, 40 + Math.random() * 60));
+  }
+  try {
+    return await work();
+  } finally {
+    // Only our own lease: if it ran out and someone else holds the lock, leave it.
+    await Counter.updateOne({ _id: key, seq: lease }, { $set: { seq: 0 } })
+      .setOptions({ bypassFranchise: true })
+      .catch(() => {});
+  }
+}
+
+const busy = (res) => res.status(503).json({
+  success: false,
+  code: 'CASE_BUSY',
+  message: 'Many people are sponsoring this case right now — please try again in a moment.',
+});
 
 // ── Sponsor numbers: 0, 1, 2… per franchise ────────────────────────────────
 // Counter.seq is the count of numbers handed out, so a number is seq - 1.
@@ -173,8 +274,9 @@ function parseSponsor(body) {
 // ── Public ─────────────────────────────────────────────────────────────────
 
 /**
- * Public: the table with each row's sponsored state, or null when the section
- * is off. Sponsors' details never leave the API here.
+ * Public: the table with each row's funding (amount needed, pledged so far,
+ * left, number of sponsors, fully sponsored), or null when the section is
+ * off. Sponsors' details never leave the API here.
  * GET /api/sponsor-cases/public
  */
 exports.getPublic = async (req, res) => {
@@ -182,7 +284,7 @@ exports.getPublic = async (req, res) => {
     const table = await loadTable(req.franchiseId);
     if (!table || !table.enabled) return res.json({ success: true, data: null });
 
-    const taken = await activeByRow(req.franchiseId);
+    const pledges = await pledgesByRow(req.franchiseId);
     const keys = new Set(table.columns.map((c) => c.key));
     res.json({
       success: true,
@@ -198,7 +300,7 @@ exports.getPublic = async (req, res) => {
           return {
             _id: String(row._id),
             cells: Object.fromEntries(Object.entries(cells).filter(([k]) => keys.has(k))),
-            sponsored: taken.has(String(row._id)),
+            ...fundingOf(targetOf(table, row), pledges.get(String(row._id))),
           };
         }),
       },
@@ -224,8 +326,9 @@ exports.getNextNumber = async (req, res) => {
 };
 
 /**
- * Public: sponsor one case. The row turns "Sponsored" at once; the unique
- * index makes sure only one of two simultaneous visitors gets it.
+ * Public: pledge towards one case. The amount may be at most what the case
+ * still needs; the row turns "Sponsored" once the pledges cover it. The case
+ * lock makes sure simultaneous visitors cannot overshoot it together.
  * POST /api/sponsor-cases/public/sponsor
  */
 exports.sponsor = async (req, res) => {
@@ -248,46 +351,56 @@ exports.sponsor = async (req, res) => {
       return res.status(404).json({ success: false, code: 'CASE_NOT_FOUND', message: 'This case is no longer listed — please refresh the page' });
     }
 
-    const alreadyTaken = () => res.status(409).json({
-      success: false,
-      code: 'ALREADY_SPONSORED',
-      message: 'Someone has just sponsored this case. Please choose another one.',
-    });
-    // Checked before a number is taken, so a refused visitor does not leave a gap.
-    if (await Sponsorship.exists({ franchise, row: row._id, active: true })) return alreadyTaken();
-
+    const target = targetOf(table, row);
     const cells = cellsOf(row);
     const caseDetails = table.columns
       .map((c) => ({ label: c.label, value: cells[c.key] || '' }))
       .filter((c) => c.value);
 
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const sponsorNumber = await takeNumber(franchise);
-      try {
-        const doc = await Sponsorship.create({
-          ...parsed.values,
-          sponsorNumber,
-          row: row._id,
-          caseDetails,
-          status: 'new',
-          active: true,
-          ipAddress: String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim().slice(0, 64),
-          franchise,
+    return await withCaseLock(String(row._id), async () => {
+      const funding = fundingOf(target, (await pledgesByRow(franchise, row._id)).get(String(row._id)));
+      // Checked before a number is taken, so a refused visitor does not leave a gap.
+      const problem = pledgeProblem(funding, parsed.values.amount);
+      if (problem) {
+        return res.status(409).json({
+          success: false, ...problem, ...(problem.code === 'AMOUNT_TOO_HIGH' && { field: 'amount' }), data: funding,
         });
-        return res.status(201).json({
-          success: true,
-          message: 'Thank you for sponsoring this case',
-          data: { sponsorNumber: doc.sponsorNumber, name: doc.name, amount: doc.amount, rowId: String(row._id) },
-        });
-      } catch (error) {
-        if (error.code !== 11000) throw error;
-        const pattern = error.keyPattern || {};
-        if (pattern.row || /one_active_sponsor_per_case/.test(error.message)) return alreadyTaken();
-        // A sponsorNumber clash (a counter reset behind saved numbers): take the next one.
       }
-    }
-    throw new Error('Could not assign a unique sponsor number');
+
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const sponsorNumber = await takeNumber(franchise);
+        try {
+          const doc = await Sponsorship.create({
+            ...parsed.values,
+            sponsorNumber,
+            row: row._id,
+            caseDetails,
+            status: 'new',
+            active: true,
+            ipAddress: String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim().slice(0, 64),
+            franchise,
+          });
+          return res.status(201).json({
+            success: true,
+            message: 'Thank you for sponsoring this case',
+            data: {
+              _id: String(doc._id), // lets "Pay now" link the payment to this pledge
+              sponsorNumber: doc.sponsorNumber,
+              name: doc.name,
+              amount: doc.amount,
+              rowId: String(row._id),
+              funding: fundingOf(target, { pledged: round2(funding.pledged + doc.amount), count: funding.sponsorCount + 1 }),
+            },
+          });
+        } catch (error) {
+          // Only a sponsorNumber clash (a counter reset behind saved numbers) is retried, with the next number.
+          if (error.code !== 11000 || !('sponsorNumber' in (error.keyPattern || {}))) throw error;
+        }
+      }
+      throw new Error('Could not assign a unique sponsor number');
+    });
   } catch (error) {
+    if (error.code === 'CASE_BUSY') return busy(res);
     console.error('Sponsor case error:', error);
     res.status(500).json({ success: false, message: 'Failed to submit your sponsorship — please try again' });
   }
@@ -296,24 +409,34 @@ exports.sponsor = async (req, res) => {
 // ── Admin ──────────────────────────────────────────────────────────────────
 
 /**
- * Admin: the table (saved or defaults) and, per row, its active sponsorship.
+ * Admin: the table (saved or defaults) and the funding of every row that has
+ * active sponsorships, with those sponsorships.
  * GET /api/sponsor-cases
  */
 exports.getAdmin = async (req, res) => {
   try {
-    const [saved, taken] = await Promise.all([
+    const [saved, pledges] = await Promise.all([
       loadTable(req.franchiseId),
-      activeByRow(req.franchiseId, 'row sponsorNumber name status amount createdAt'),
+      pledgesByRow(req.franchiseId, null, 'row sponsorNumber name status amount createdAt'),
     ]);
     const table = saved || defaultTable();
+    const funding = {};
+    for (const row of table.rows || []) {
+      const entry = pledges.get(String(row._id));
+      if (!entry) continue;
+      funding[String(row._id)] = {
+        ...fundingOf(targetOf(table, row), entry),
+        sponsors: entry.sponsors.map((s) => ({
+          _id: s._id, sponsorNumber: s.sponsorNumber, name: s.name, status: s.status, amount: s.amount, createdAt: s.createdAt,
+        })),
+      };
+    }
     res.json({
       success: true,
       data: {
         table: { ...table, rows: (table.rows || []).map((r) => ({ _id: String(r._id), cells: cellsOf(r) })) },
         exists: !!saved,
-        sponsored: Object.fromEntries([...taken].map(([rowId, s]) => [rowId, {
-          _id: s._id, sponsorNumber: s.sponsorNumber, name: s.name, status: s.status, amount: s.amount, createdAt: s.createdAt,
-        }])),
+        funding,
       },
     });
   } catch (error) {
@@ -415,10 +538,8 @@ exports.listSponsorships = async (req, res) => {
 };
 
 /**
- * Admin: move a sponsorship along (new → contacted → paid) or cancel it.
- * Cancelling opens the case for sponsoring again; reopening a cancelled one
- * fails if the case has been sponsored by someone else since.
- * PATCH /api/sponsor-cases/sponsorships/:id
+ * Admin: the list (same filter and search) as an Excel sheet or a PDF.
+ * GET /api/sponsor-cases/sponsorships/export?format=xlsx|pdf&status=&q=
  */
 const EXPORT_LIMIT = 10000;
 
@@ -453,6 +574,12 @@ exports.exportSponsorships = async (req, res) => {
   }
 };
 
+/**
+ * Admin: move a sponsorship along (new → contacted → paid) or cancel it.
+ * Cancelling frees its amount on the case; reopening a cancelled one fails if
+ * the case no longer has room for it (other sponsors have taken its share).
+ * PATCH /api/sponsor-cases/sponsorships/:id
+ */
 exports.updateSponsorship = async (req, res) => {
   try {
     const { id } = req.params;
@@ -462,31 +589,42 @@ exports.updateSponsorship = async (req, res) => {
 
     const doc = await Sponsorship.findOne({ _id: id, ...buildFranchiseReadFilter(req) });
     if (!doc) return res.status(404).json({ success: false, message: 'Sponsorship not found' });
+    const reopening = !doc.active && status !== 'cancelled';
     doc.status = status;
     doc.active = status !== 'cancelled';
     const by = userId(req);
     if (by) doc.handledBy = by;
-    try {
+
+    if (reopening) {
+      // Its share counts again: check there is room, under the case lock.
+      const problem = await withCaseLock(String(doc.row), async () => {
+        const table = await loadTable(doc.franchise);
+        const row = (table?.rows || []).find((r) => String(r._id) === String(doc.row));
+        if (row) { // a case no longer listed takes nobody else's pledge
+          const funding = fundingOf(targetOf(table, row), (await pledgesByRow(doc.franchise, doc.row)).get(String(doc.row)));
+          if (funding.sponsored) return 'This case has been fully sponsored by others since — this sponsorship cannot be reopened';
+          if (pledgeProblem(funding, doc.amount)) {
+            return `Only ${inr(funding.remaining)} of this case is still open, less than this sponsorship's ${inr(doc.amount)} — it cannot be reopened`;
+          }
+        }
+        await doc.save();
+        return null;
+      });
+      if (problem) return res.status(409).json({ success: false, message: problem });
+    } else {
       await doc.save();
-    } catch (error) {
-      if (error.code === 11000) {
-        return res.status(409).json({
-          success: false,
-          message: 'This case has been sponsored by someone else since — this sponsorship cannot be reopened',
-        });
-      }
-      throw error;
     }
     await doc.populate('handledBy', 'name');
     res.json({ success: true, data: doc.toObject(), message: 'Sponsorship updated' });
   } catch (error) {
+    if (error.code === 'CASE_BUSY') return busy(res);
     console.error('Update sponsorship error:', error);
     res.status(500).json({ success: false, message: 'Failed to update the sponsorship', error: error.message });
   }
 };
 
 /**
- * Admin: delete a sponsorship (spam, test). An active one frees its case.
+ * Admin: delete a sponsorship (spam, test). An active one frees its share of the case.
  * DELETE /api/sponsor-cases/sponsorships/:id
  */
 exports.removeSponsorship = async (req, res) => {

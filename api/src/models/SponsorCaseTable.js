@@ -4,8 +4,8 @@ const franchisePlugin = require('../utils/franchisePlugin');
 /**
  * The "Sponsor a Case" table on the public /donate page. One per franchise.
  * Admins manage the columns and rows; each row gets a "Sponsor" button in a
- * last Action column. Whether a row is sponsored is NOT stored here: it comes
- * from the Sponsorship collection (an active sponsorship on the row id), so
+ * last Action column. How far a row is sponsored is NOT stored here: it comes
+ * from the Sponsorship collection (the active pledges on the row id), so
  * saving the table can never undo a visitor's sponsorship.
  */
 const columnSchema = new mongoose.Schema({
@@ -37,7 +37,7 @@ const sponsorCaseTableSchema = new mongoose.Schema({
   title: { type: String, default: '', maxlength: 120 },        // '' = "Sponsor a Case"
   subtitle: { type: String, default: '', maxlength: 400 },
   actionHeader: { type: String, default: '', maxlength: 40 },  // '' = "Action"
-  // Column whose value pre-fills the sponsor amount ('' = none)
+  // Column whose value is what each case needs in all ('' = none: a case closes at its first sponsor)
   amountColumn: { type: String, default: 'amount', maxlength: 40 },
   columns: { type: [columnSchema], default: () => DEFAULT_COLUMNS.map((c) => ({ ...c })) },
   rows: [rowSchema],

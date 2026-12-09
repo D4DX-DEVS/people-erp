@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { Donation, Franchise, WebsiteSettings } = require('../models');
 const orgConfig = require('../config/orgConfig');
 const EasebuzzTransaction = require('../models/EasebuzzTransaction');
+const Sponsorship = require('../models/Sponsorship');
 const easebuzz = require('../services/easebuzzService');
 const PDFReceiptService = require('../services/pdfReceiptService');
 const ResponseHelper = require('../utils/responseHelper');
@@ -100,7 +101,8 @@ async function recordDonation(txn) {
       campaign: { source: 'website' },
       verification: { status: 'verified', verifiedAt: new Date(), notes: 'Confirmed by Easebuzz' },
       idempotencyKey,
-      notes: `Online donation via Easebuzz${txn.mode ? ` (${txn.mode})` : ''}`,
+      notes: `Online donation via Easebuzz${txn.mode ? ` (${txn.mode})` : ''}`
+        + (txn.sponsorship ? ` — Sponsor a Case, sponsor No. ${txn.sponsorNumber}` : ''),
       franchise: txn.franchise,
     });
     return donation._id;
@@ -110,6 +112,19 @@ async function recordDonation(txn) {
     if (!existing) throw error;
     return existing._id;
   }
+}
+
+/**
+ * A paid "Pay now" for a Sponsor a Case pledge: record the payment on the
+ * pledge and mark it "Payment received". Only the first confirmed payment is
+ * recorded. A pledge cancelled meanwhile keeps its status (an admin decides
+ * whether to reopen it) but still shows the payment.
+ */
+async function markSponsorshipPaid(txn) {
+  const payment = { txnid: txn.txnid, donation: txn.donation, amount: txn.amount, mode: txn.mode, paidAt: new Date() };
+  const unpaid = { _id: txn.sponsorship, franchise: txn.franchise, 'payment.txnid': { $exists: false } };
+  const { modifiedCount } = await Sponsorship.updateOne({ ...unpaid, active: true }, { $set: { payment, status: 'paid' } });
+  if (!modifiedCount) await Sponsorship.updateOne(unpaid, { $set: { payment } });
 }
 
 /** Apply a hash-verified Easebuzz payload (surl/furl, webhook or Transaction API). */
@@ -130,6 +145,8 @@ async function applyResult(txn, result, via) {
 
   if (txn.status === 'success' && !txn.donation) {
     txn.donation = await recordDonation(txn);
+    // Before txn.save(): if this fails, the next callback or status check retries both.
+    if (txn.sponsorship) await markSponsorshipPaid(txn);
   }
   await txn.save();
   return txn;
@@ -176,7 +193,20 @@ exports.initiate = async (req, res) => {
       return ResponseHelper.error(res, 'Online payment is not available', 403);
     }
 
-    const amount = Math.round(parseFloat(req.body.amount) * 100) / 100;
+    // "Pay now" after a Sponsor a Case pledge: the payment is that pledge, for
+    // its full amount (not what the form sends), and marks it paid on success.
+    let sponsorship = null;
+    if (req.body.sponsorship) {
+      const id = String(req.body.sponsorship);
+      sponsorship = /^[a-f0-9]{24}$/i.test(id)
+        ? await Sponsorship.findOne({ _id: id, franchise: req.franchiseId || null }).select('sponsorNumber amount status active').lean()
+        : null;
+      if (!sponsorship) return ResponseHelper.error(res, 'This sponsorship was not found — please contact us to pay for it', 404);
+      if (!sponsorship.active) return ResponseHelper.error(res, 'This sponsorship has been cancelled — please contact us to pay for it', 409);
+      if (sponsorship.status === 'paid') return ResponseHelper.error(res, 'This sponsorship has already been paid. Thank you!', 409);
+    }
+
+    const amount = sponsorship ? sponsorship.amount : Math.round(parseFloat(req.body.amount) * 100) / 100;
     const name = cleanName(req.body.name);
     const email = String(req.body.email || '').trim().toLowerCase();
     const phone = String(req.body.phone || '').replace(/[\s()-]/g, '');
@@ -206,6 +236,7 @@ exports.initiate = async (req, res) => {
       txnid,
       amount,
       donor: { name, email, phone, pan, anonymous },
+      ...(sponsorship && { sponsorship: sponsorship._id, sponsorNumber: sponsorship.sponsorNumber }),
       returnUrl: returnUrlFor(req),
       ipAddress: req.ip,
       userAgent: req.get('user-agent'),
@@ -306,6 +337,7 @@ exports.getStatus = async (req, res) => {
       mode: txn.mode || null,
       easepayid: txn.easepayid || null,
       donationNumber: donation?.donationNumber || null,
+      sponsorNumber: txn.sponsorship ? txn.sponsorNumber : null,
       createdAt: txn.createdAt,
     });
   } catch (error) {

@@ -24,6 +24,24 @@ async function migrateUserFranchiseIndex() {
   }
 }
 
+/**
+ * Sponsor a Case allowed one sponsor per case through a partial unique index;
+ * cases now take many sponsors, so the index has to go. Mongoose never drops
+ * an index removed from a schema, hence this. No-op once dropped.
+ */
+async function dropSponsorshipSingleSponsorIndex() {
+  try {
+    const coll = mongoose.connection.db.collection('sponsorships');
+    const indexes = await coll.indexes().catch(() => []); // collection may not exist yet
+    if (indexes.some((i) => i.name === 'one_active_sponsor_per_case')) {
+      await coll.dropIndex('one_active_sponsor_per_case');
+      console.log('✅ [Migration] Dropped Sponsorship index one_active_sponsor_per_case');
+    }
+  } catch (err) {
+    console.warn('⚠️ [Migration] Sponsorship index migration warning:', err.message);
+  }
+}
+
 const connectDB = async () => {
   try {
     const conn = await mongoose.connect(config.MONGODB_URI, {
@@ -35,6 +53,7 @@ const connectDB = async () => {
     
     // Run one-time index migration (idempotent)
     await migrateUserFranchiseIndex();
+    await dropSponsorshipSingleSponsorIndex();
     
     // Setup connection event listeners
     mongoose.connection.on('error', (err) => {

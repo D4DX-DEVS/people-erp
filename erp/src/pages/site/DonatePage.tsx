@@ -18,7 +18,7 @@ import { resolveDonationDefaults } from "@/config/donationDefaults";
 import { donatePage, sponsorCases } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { DonatePageCard } from "@/types/donatePage";
-import type { PublicSponsorCases } from "@/types/sponsorCase";
+import type { CaseFunding, PublicSponsorCases } from "@/types/sponsorCase";
 import { SponsorCasesSection } from "@/components/site/SponsorCasesSection";
 
 const PAY_METHODS = [
@@ -27,6 +27,13 @@ const PAY_METHODS = [
   { Icon: Landmark, label: "Net banking" },
   { Icon: Wallet, label: "Wallets" },
 ];
+
+/** Under "Pay now" after a sponsorship, by how the site takes payments. */
+const PAY_NOW_HINTS = {
+  online: "Secure online payment — UPI, cards, net banking or wallets.",
+  link: "Opens our payment page in a new tab.",
+  bank: "Pay by bank transfer or UPI with the account details on this page.",
+} as const;
 
 interface DonatePanelProps {
   card: DonatePageCard;
@@ -228,7 +235,7 @@ export default function DonatePage() {
     retry: false,
   });
   // "Sponsor a Case" table (null when the admin has it off). Re-read like the
-  // progress so cases others sponsor turn "Sponsored" without a reload.
+  // progress so others' pledges show without a reload.
   const queryClient = useQueryClient();
   const sponsorQuery = useQuery({
     queryKey: ["sponsor-cases-public"],
@@ -237,14 +244,18 @@ export default function DonatePage() {
     refetchOnWindowFocus: true,
     retry: false,
   });
-  const markSponsored = (rowId: string) => {
+  const applyFunding = (rowId: string, funding: CaseFunding) => {
     queryClient.setQueryData<PublicSponsorCases | null>(["sponsor-cases-public"], (d) =>
-      d ? { ...d, rows: d.rows.map((r) => (r._id === rowId ? { ...r, sponsored: true } : r)) } : d,
+      d ? { ...d, rows: d.rows.map((r) => (r._id === rowId ? { ...r, ...funding } : r)) } : d,
     );
     queryClient.invalidateQueries({ queryKey: ["sponsor-cases-public"] });
   };
   const [donateOpen, setDonateOpen] = useState(false);
   const [donateAmount, setDonateAmount] = useState<number | null>(null);
+  // A sponsor who chose "Pay now": their details pre-fill the checkout form,
+  // and the payment is linked to their pledge (marked paid on success).
+  const [donateDonor, setDonateDonor] = useState<{ name: string; phone: string; email: string } | null>(null);
+  const [donateFor, setDonateFor] = useState<{ id: string; sponsorNumber: number } | null>(null);
 
   const page = data?.page;
   const campaign = data?.campaign;
@@ -289,9 +300,31 @@ export default function DonatePage() {
   const ended = campaignSchedule(campaign.startDate, campaign.endDate).phase === "ended";
   const sections = page.sections || [];
 
+  // "Pay now" after a sponsorship: the same ways to pay as the donate card —
+  // online checkout, else the payment link, else the bank details.
+  const payWay = data.onlineEnabled ? "online" : donation.paymentLink ? "link" : showBank ? "bank" : null;
+
   const sponsor = sponsorQuery.data;
   const sponsorBlock = sponsor && (
-    <SponsorCasesSection data={sponsor} onSponsored={markSponsored} onRefresh={() => sponsorQuery.refetch()} />
+    <SponsorCasesSection
+      data={sponsor}
+      onSponsored={applyFunding}
+      onRefresh={() => sponsorQuery.refetch()}
+      payNowHint={payWay ? PAY_NOW_HINTS[payWay] : undefined}
+      onPayNow={payWay ? (payment) => {
+        if (payWay === "online") {
+          setDonateAmount(payment.amount);
+          setDonateDonor({ name: payment.name, phone: payment.mobile, email: payment.email });
+          setDonateFor({ id: payment.sponsorshipId, sponsorNumber: payment.sponsorNumber });
+          setDonateOpen(true);
+        } else if (payWay === "link") {
+          window.open(donation.paymentLink, "_blank", "noopener,noreferrer");
+        } else {
+          // After the sponsor dialog has let go of the page's scroll lock.
+          setTimeout(() => document.getElementById("bank-details")?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+        }
+      } : undefined}
+    />
   );
 
   const sectionsBlock = sections.length > 0 && (
@@ -333,6 +366,8 @@ export default function DonatePage() {
                 paymentLink={donation.paymentLink}
                 onDonate={(amount) => {
                   setDonateAmount(amount);
+                  setDonateDonor(null);
+                  setDonateFor(null);
                   setDonateOpen(true);
                 }}
               />
@@ -353,7 +388,13 @@ export default function DonatePage() {
       {page.sectionsPosition !== "top" && sectionsBlock}
 
       {data.onlineEnabled && (
-        <OnlineDonateDialog open={donateOpen} onOpenChange={setDonateOpen} amount={donateAmount} />
+        <OnlineDonateDialog
+          open={donateOpen}
+          onOpenChange={setDonateOpen}
+          amount={donateAmount}
+          donor={donateDonor}
+          sponsorship={donateFor}
+        />
       )}
     </SiteShell>
   );

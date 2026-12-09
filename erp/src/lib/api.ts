@@ -2540,6 +2540,8 @@ export interface OnlinePaymentStatus {
   mode: string | null;
   easepayid: string | null;
   donationNumber: string | null;
+  /** Set when the payment was a sponsor's "Pay now" for a Sponsor a Case pledge. */
+  sponsorNumber?: number | null;
   createdAt: string;
 }
 
@@ -2560,7 +2562,7 @@ export const onlinePayments = {
   config: () => apiClient.request<{ enabled: boolean }>('/easebuzz/config'),
   goal: () => apiClient.request<DonationGoal>('/easebuzz/goal'),
   /** `pan` is required by the API for amounts above ₹50,000. `anonymous` keeps the name off the public donors list. */
-  initiate: (data: { amount: number; name: string; email: string; phone: string; pan?: string; anonymous?: boolean }) =>
+  initiate: (data: { amount: number; name: string; email: string; phone: string; pan?: string; anonymous?: boolean; sponsorship?: string }) =>
     apiClient.request<{ txnid: string; checkoutUrl: string }>('/easebuzz/initiate', { method: 'POST', body: JSON.stringify(data) }),
   status: (txnid: string) => apiClient.request<OnlinePaymentStatus>(`/easebuzz/status/${encodeURIComponent(txnid)}`),
   /** PDF receipt for a successful donation. */

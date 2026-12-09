@@ -9,11 +9,15 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { formatINRExact } from '@/lib/donationCampaign';
 import { cn } from '@/lib/utils';
 import {
-  type RowSponsorship, type SponsorCaseAlign, type SponsorCaseColumn, type SponsorCaseRow,
+  type AdminSponsorCases, type SponsorCaseAlign, type SponsorCaseColumn, type SponsorCaseRow,
   DEFAULT_ACTION_HEADER, SPONSORSHIP_STATUS_LABELS,
 } from '@/types/sponsorCase';
+
+/** Sponsors listed under a case before "+N more". */
+const SPONSORS_SHOWN = 3;
 
 export const MAX_COLUMNS = 12;
 export const MAX_ROWS = 1000;
@@ -43,8 +47,8 @@ interface Props {
   columns: SponsorCaseColumn[];
   rows: EditorRow[];
   actionHeader: string;
-  /** row id → its active sponsorship */
-  sponsored: Record<string, RowSponsorship>;
+  /** row id → its funding and active sponsorships (saved rows with any) */
+  funding: AdminSponsorCases['funding'];
   disabled?: boolean;
   onColumnsChange: (columns: SponsorCaseColumn[]) => void;
   onRowsChange: (rows: EditorRow[]) => void;
@@ -59,7 +63,7 @@ type Pending = { kind: 'column'; index: number } | { kind: 'row'; index: number 
  * "Sponsor a Case" table. The Action column is added on the website itself.
  */
 export default function SponsorCaseTableEditor({
-  columns, rows, actionHeader, sponsored, disabled, onColumnsChange, onRowsChange, onPasteRows,
+  columns, rows, actionHeader, funding, disabled, onColumnsChange, onRowsChange, onPasteRows,
 }: Props) {
   const [pending, setPending] = useState<Pending>(null);
 
@@ -95,12 +99,12 @@ export default function SponsorCaseTableEditor({
   const askRemoveRow = (index: number) => {
     const row = rows[index];
     const hasData = Object.values(row.cells).some((v) => (v || '').trim());
-    if (hasData || (row._id && sponsored[row._id])) setPending({ kind: 'row', index });
+    if (hasData || (row._id && funding[row._id])) setPending({ kind: 'row', index });
     else removeRow(index);
   };
 
   const pendingRow = pending?.kind === 'row' ? rows[pending.index] : null;
-  const pendingRowSponsor = pendingRow?._id ? sponsored[pendingRow._id] : undefined;
+  const pendingRowFunding = pendingRow?._id ? funding[pendingRow._id] : undefined;
 
   return (
     <div className="space-y-6">
@@ -187,8 +191,9 @@ export default function SponsorCaseTableEditor({
             )}
           </div>
           <p className="text-sm text-muted-foreground">
-            One row per case. A row turns "Sponsored" on the website as soon as a visitor submits the sponsor form; cancel or delete that
-            sponsorship under the Sponsorships tab to open the case again. Editing or moving a row keeps its sponsorship. Empty rows are removed on save.
+            One row per case. Visitors can sponsor part of a case; it turns "Sponsored" on the website once their pledges reach the amount in the
+            amount column (a case without an amount closes at its first sponsor). Cancelling or deleting a sponsorship under the Sponsorships tab frees
+            its share. Editing or moving a row keeps its sponsorships. Empty rows are removed on save.
           </p>
         </CardHeader>
         <CardContent>
@@ -214,15 +219,15 @@ export default function SponsorCaseTableEditor({
                         {col.label || '—'}
                       </th>
                     ))}
-                    <th className="min-w-[9rem] border-b border-l px-2 py-2 text-xs font-semibold">{actionHeader || DEFAULT_ACTION_HEADER}</th>
+                    <th className="min-w-[12rem] border-b border-l px-2 py-2 text-xs font-semibold">{actionHeader || DEFAULT_ACTION_HEADER}</th>
                     {!disabled && <th className="w-[6.5rem] border-b border-l px-2 py-2" aria-label="Row controls" />}
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((row, ri) => {
-                    const sponsor = row._id ? sponsored[row._id] : undefined;
+                    const fund = row._id ? funding[row._id] : undefined;
                     return (
-                      <tr key={row._key} className={cn('align-top', sponsor && 'bg-emerald-50/60 dark:bg-emerald-950/20')}>
+                      <tr key={row._key} className={cn('align-top', fund?.sponsored && 'bg-emerald-50/60 dark:bg-emerald-950/20')}>
                         <td className="border-b px-2 py-2 text-center text-xs font-semibold text-muted-foreground">{ri + 1}</td>
                         {columns.map((col) => (
                           <td key={col.key} className="border-b border-l p-1">
@@ -242,15 +247,32 @@ export default function SponsorCaseTableEditor({
                           </td>
                         ))}
                         <td className="border-b border-l px-2 py-2">
-                          {sponsor ? (
+                          {fund ? (
                             <div className="space-y-1">
-                              <Badge className="gap-1 bg-emerald-600 text-white hover:bg-emerald-600">
-                                <BadgeCheck className="h-3.5 w-3.5" />Sponsored
-                              </Badge>
-                              <p className="text-xs text-muted-foreground">
-                                No. {sponsor.sponsorNumber} · {sponsor.name}
-                                <br />{SPONSORSHIP_STATUS_LABELS[sponsor.status]}
-                              </p>
+                              {fund.sponsored ? (
+                                <Badge className="gap-1 bg-emerald-600 text-white hover:bg-emerald-600">
+                                  <BadgeCheck className="h-3.5 w-3.5" />Fully sponsored
+                                </Badge>
+                              ) : (
+                                <Badge className="bg-amber-500 text-white hover:bg-amber-500">Partly sponsored</Badge>
+                              )}
+                              {fund.target != null && (
+                                <p className="text-xs font-medium tabular-nums">
+                                  {formatINRExact(fund.pledged)} of {formatINRExact(fund.target)}
+                                  {!fund.sponsored && <span className="text-muted-foreground"> · {formatINRExact(fund.remaining ?? 0)} left</span>}
+                                </p>
+                              )}
+                              <ul className="space-y-0.5 text-xs text-muted-foreground">
+                                {fund.sponsors.slice(0, SPONSORS_SHOWN).map((sp) => (
+                                  <li key={sp._id}>
+                                    No. {sp.sponsorNumber} · {sp.name} · <span className="tabular-nums">{formatINRExact(sp.amount)}</span>
+                                    {' '}({SPONSORSHIP_STATUS_LABELS[sp.status]})
+                                  </li>
+                                ))}
+                                {fund.sponsors.length > SPONSORS_SHOWN && (
+                                  <li>+{fund.sponsors.length - SPONSORS_SHOWN} more under Sponsorships</li>
+                                )}
+                              </ul>
                             </div>
                           ) : (
                             <Badge variant="outline">{row._id ? 'Open — Sponsor' : 'New (unsaved)'}</Badge>
@@ -293,8 +315,8 @@ export default function SponsorCaseTableEditor({
             <AlertDialogDescription>
               {pending?.kind === 'column'
                 ? `"${columns[pending.index]?.label || 'This column'}" and everything typed in it, in every row, will be removed when you save.`
-                : pendingRowSponsor
-                  ? `This case is sponsored (No. ${pendingRowSponsor.sponsorNumber}, ${pendingRowSponsor.name}). The row leaves the website when you save; the sponsorship stays under the Sponsorships tab with a copy of the case details.`
+                : pendingRowFunding
+                  ? `This case has ${pendingRowFunding.sponsorCount} active sponsorship${pendingRowFunding.sponsorCount === 1 ? '' : 's'} (${pendingRowFunding.sponsors.map((sp) => `No. ${sp.sponsorNumber} ${sp.name}`).join(', ')}). The row leaves the website when you save; the sponsorships stay under the Sponsorships tab with a copy of the case details.`
                   : 'The row and its details will be removed from the website when you save.'}
             </AlertDialogDescription>
           </AlertDialogHeader>

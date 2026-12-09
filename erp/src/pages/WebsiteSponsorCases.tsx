@@ -19,7 +19,7 @@ import SponsorCasePasteDialog from '@/components/site/SponsorCasePasteDialog';
 import SponsorshipsList from '@/components/site/SponsorshipsList';
 import { DONATE_PAGE_PATH } from '@/types/donatePage';
 import {
-  type RowSponsorship, type SponsorCasePosition, type SponsorCaseTable,
+  type AdminSponsorCases, type SponsorCasePosition, type SponsorCaseTable,
   DEFAULT_ACTION_HEADER, DEFAULT_SPONSOR_TITLE, SPONSOR_POSITION_LABELS,
 } from '@/types/sponsorCase';
 
@@ -38,7 +38,7 @@ export default function WebsiteSponsorCases() {
 
   const [settings, setSettings] = useState<Settings | null>(null);
   const [rows, setRows] = useState<EditorRow[]>([]);
-  const [sponsored, setSponsored] = useState<Record<string, RowSponsorship>>({});
+  const [funding, setFunding] = useState<AdminSponsorCases['funding']>({});
   const [exists, setExists] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -54,7 +54,7 @@ export default function WebsiteSponsorCases() {
           const { rows: savedRows, updatedAt: _u, ...rest } = res.data.table;
           setSettings(rest);
           setRows(toEditorRows(savedRows || []));
-          setSponsored(res.data.sponsored || {});
+          setFunding(res.data.funding || {});
           setExists(res.data.exists);
         }
       } catch (e) {
@@ -66,12 +66,12 @@ export default function WebsiteSponsorCases() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sponsorship changes (cancel, delete) change which rows show as sponsored;
+  // Sponsorship changes (cancel, delete) change how far each case is funded;
   // refresh only that map so unsaved table edits are kept.
   const refreshSponsored = useCallback(async () => {
     try {
       const res = await sponsorCases.get();
-      if (res.success && res.data) setSponsored(res.data.sponsored || {});
+      if (res.success && res.data) setFunding(res.data.funding || {});
     } catch {
       /* the next page load shows it */
     }
@@ -140,7 +140,8 @@ export default function WebsiteSponsorCases() {
     return <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">The Sponsor a Case table could not be loaded.</CardContent></Card>;
   }
 
-  const sponsoredCount = rows.filter((r) => r._id && sponsored[r._id]).length;
+  const fullCount = rows.filter((r) => r._id && funding[r._id]?.sponsored).length;
+  const partCount = rows.filter((r) => r._id && funding[r._id] && !funding[r._id].sponsored).length;
 
   return (
     <div className="space-y-6 pb-12">
@@ -184,7 +185,8 @@ export default function WebsiteSponsorCases() {
                   {exists && settings.enabled ? 'Live on the donation page' : 'Hidden from the website'}
                 </Badge>
                 <Badge variant="outline">{rows.length} case{rows.length === 1 ? '' : 's'}</Badge>
-                <Badge variant="outline">{sponsoredCount} sponsored</Badge>
+                <Badge variant="outline">{fullCount} fully sponsored</Badge>
+                {partCount > 0 && <Badge variant="outline">{partCount} partly sponsored</Badge>}
                 {dirty && <Badge variant="destructive">Unsaved changes</Badge>}
               </div>
             </CardHeader>
@@ -231,7 +233,7 @@ export default function WebsiteSponsorCases() {
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-muted-foreground">Its figure (e.g. ₹12,00,000) pre-fills the sponsor amount; the sponsor can change it.</p>
+                  <p className="text-xs text-muted-foreground">Its figure (e.g. ₹12,00,000) is what the case needs: the website shows how much is sponsored and left, and a sponsor can pledge up to what is left.</p>
                 </div>
               </div>
             </CardContent>
@@ -241,7 +243,7 @@ export default function WebsiteSponsorCases() {
             columns={settings.columns}
             rows={rows}
             actionHeader={settings.actionHeader}
-            sponsored={sponsored}
+            funding={funding}
             disabled={!canWrite}
             onColumnsChange={(columns) => update({ columns })}
             onRowsChange={updateRows}

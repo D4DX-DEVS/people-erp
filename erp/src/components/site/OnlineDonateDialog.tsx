@@ -44,6 +44,10 @@ interface OnlineDonateDialogProps {
   onOpenChange: (v: boolean) => void;
   /** Amount picked on the band; the donor can still change it here. */
   amount: number | null;
+  /** Details already given (a sponsor paying now) to pre-fill the form with. */
+  donor?: { name: string; phone: string; email: string } | null;
+  /** A Sponsor a Case pledge being paid: the amount is fixed to it and the payment marks it paid. */
+  sponsorship?: { id: string; sponsorNumber: number } | null;
 }
 
 /** Numbered heading for one part of the form. */
@@ -95,7 +99,7 @@ const INPUT_CLASS =
  * for gifts above ₹50,000 — and hands the donor to the Easebuzz hosted
  * checkout. The result comes back to /donate/status once Easebuzz redirects.
  */
-export function OnlineDonateDialog({ open, onOpenChange, amount }: OnlineDonateDialogProps) {
+export function OnlineDonateDialog({ open, onOpenChange, amount, donor: prefill, sponsorship }: OnlineDonateDialogProps) {
   const { toast } = useToast();
   const [donor, setDonor] = useState(EMPTY);
   const [value, setValue] = useState("");
@@ -104,13 +108,14 @@ export function OnlineDonateDialog({ open, onOpenChange, amount }: OnlineDonateD
   // Off the public supporters list on /donate (the receipt still carries the name).
   const [anonymous, setAnonymous] = useState(false);
 
-  // Each open starts from the amount chosen on the band.
+  // Each open starts from the amount chosen on the band (and a sponsor's details).
   useEffect(() => {
     if (open) {
       setValue(amount ? String(amount) : "");
       setErrors({});
+      if (prefill) setDonor((d) => ({ ...d, ...prefill }));
     }
-  }, [open, amount]);
+  }, [open, amount, prefill]);
 
   const amountNum = Number(value) || 0;
   const needsPan = amountNum > PAN_THRESHOLD;
@@ -150,6 +155,7 @@ export function OnlineDonateDialog({ open, onOpenChange, amount }: OnlineDonateD
         email: donor.email.trim(),
         ...(needsPan && { pan: donor.pan }),
         ...(anonymous && { anonymous: true }),
+        ...(sponsorship && { sponsorship: sponsorship.id }),
       });
       if (!res.data?.checkoutUrl) throw new Error(res.message);
       window.location.assign(res.data.checkoutUrl);
@@ -194,14 +200,16 @@ export function OnlineDonateDialog({ open, onOpenChange, amount }: OnlineDonateD
                 Support Our Mission
               </span>
               <DialogTitle className="mt-3 text-3xl leading-tight text-primary-foreground md:text-4xl">
-                Donate Online
+                {sponsorship ? "Pay your sponsorship" : "Donate Online"}
               </DialogTitle>
               <DialogDescription className="mt-2 text-sm text-primary-foreground/85">
                 Every rupee brings a family closer to a brighter tomorrow.
               </DialogDescription>
 
               <div className="mt-6 rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 backdrop-blur-sm">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-primary-foreground/70">Your donation</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-primary-foreground/70">
+                  {sponsorship ? `Sponsor No. ${sponsorship.sponsorNumber}` : "Your donation"}
+                </p>
                 <p className="mt-1 text-3xl font-extrabold tabular-nums tracking-tight">
                   {amountNum > 0 ? formatINR(amountNum) : "₹ —"}
                 </p>
@@ -220,6 +228,22 @@ export function OnlineDonateDialog({ open, onOpenChange, amount }: OnlineDonateD
 
           {/* ── Form ────────────────────────────────────────────────────── */}
           <form onSubmit={submit} noValidate className="space-y-6 p-5 sm:p-6 md:p-8">
+            {sponsorship ? (
+              <div>
+                <StepLabel n={1}>Amount</StepLabel>
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-input bg-[hsl(var(--secondary))]/60 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-xl font-bold tabular-nums text-foreground">{formatINR(amountNum)}</p>
+                    <p className="text-xs text-muted-foreground">The amount you pledged as sponsor No. {sponsorship.sponsorNumber}</p>
+                  </div>
+                  {needsPan && (
+                    <span className="shrink-0 rounded-full bg-[hsl(var(--warning))]/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[hsl(var(--warning))]">
+                      PAN needed
+                    </span>
+                  )}
+                </div>
+              </div>
+            ) : (
             <fieldset>
               <legend className="contents">
                 <StepLabel n={1}>Choose an amount</StepLabel>
@@ -272,6 +296,7 @@ export function OnlineDonateDialog({ open, onOpenChange, amount }: OnlineDonateD
                 {errors.amount && <span className="mt-1 block text-xs font-medium text-destructive">{errors.amount}</span>}
               </label>
             </fieldset>
+            )}
 
             <fieldset className="space-y-4">
               <legend className="contents">

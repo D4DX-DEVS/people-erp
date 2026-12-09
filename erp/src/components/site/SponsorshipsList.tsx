@@ -97,8 +97,8 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
         toast({
           title: 'Sponsorship updated',
           description: next === 'cancelled'
-            ? 'The case is open for sponsoring again on the website.'
-            : item.status === 'cancelled' ? 'The case shows as Sponsored again.' : SPONSORSHIP_STATUS_LABELS[next],
+            ? 'Its amount no longer counts towards the case, so others can sponsor that share.'
+            : item.status === 'cancelled' ? 'Its amount counts towards the case again.' : SPONSORSHIP_STATUS_LABELS[next],
         });
         await load();
         onChanged?.();
@@ -121,7 +121,7 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
       setBusyId(item._id);
       const res = await sponsorCases.removeSponsorship(item._id);
       if (res.success) {
-        toast({ title: 'Deleted', description: item.active ? 'Sponsorship deleted — the case is open again.' : 'Sponsorship deleted.' });
+        toast({ title: 'Deleted', description: item.active ? 'Sponsorship deleted — its amount is free on the case again.' : 'Sponsorship deleted.' });
         setViewing((v) => (v && v._id === item._id ? null : v));
         await load();
         onChanged?.();
@@ -268,7 +268,10 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
                       <p className="line-clamp-2 text-xs" title={caseLine(s)}>{caseLine(s) || '—'}</p>
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-xs">{dateTime(s.createdAt)}</TableCell>
-                    <TableCell>{statusControl(s)}</TableCell>
+                    <TableCell>
+                      {statusControl(s)}
+                      {s.payment?.txnid && <p className="mt-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">Paid online</p>}
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end">
                         <Button type="button" size="icon" variant="ghost" className="h-8 w-8" title="View details" aria-label={`View sponsorship ${s.sponsorNumber}`} onClick={() => setViewing(s)}>
@@ -317,7 +320,7 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center gap-2">
                   {statusControl(viewing)}
-                  {!viewing.active && <Badge variant="outline">Case open again</Badge>}
+                  {!viewing.active && <Badge variant="outline">Not counted on the case</Badge>}
                   {viewing.handledBy?.name && <span className="text-xs text-muted-foreground">Last updated by {viewing.handledBy.name}</span>}
                 </div>
                 <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
@@ -329,6 +332,9 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
                     ['Email', viewing.email],
                     ['Country', viewing.country],
                     ['City', viewing.city],
+                    ...(viewing.payment?.txnid
+                      ? [['Paid online', `${formatINRExact(viewing.payment.amount)} on ${dateTime(viewing.payment.paidAt)}${viewing.payment.mode ? ` (${viewing.payment.mode})` : ''} · Easebuzz ref ${viewing.payment.txnid}`]]
+                      : []),
                   ].map(([label, value]) => (
                     <div key={label}>
                       <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -366,9 +372,9 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirm?.kind === 'cancel'
-                ? 'The case shows the Sponsor button again on the website, so someone else can sponsor it. You can reopen this sponsorship later only if nobody has.'
+                ? 'Its amount stops counting towards the case on the website, so others can sponsor that share. You can reopen this sponsorship later only if the case still has room for it.'
                 : confirm?.item.active
-                  ? 'This removes the record for good, and the case shows the Sponsor button again on the website. This cannot be undone.'
+                  ? 'This removes the record for good, and its amount stops counting towards the case on the website. This cannot be undone.'
                   : 'This removes the record for good. This cannot be undone.'}
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -35,6 +35,10 @@ const easebuzzTransactionSchema = new mongoose.Schema({
   // Site origin the donor started on — where the result redirect sends them back
   returnUrl: String,
   donation: { type: mongoose.Schema.Types.ObjectId, ref: 'Donation', default: null },
+  // "Pay now" for a Sponsor a Case pledge: the payment is that pledge in full
+  // and marks it paid on success.
+  sponsorship: { type: mongoose.Schema.Types.ObjectId, ref: 'Sponsorship', default: null },
+  sponsorNumber: Number,
   ipAddress: String,
   userAgent: String,
 }, { timestamps: true });

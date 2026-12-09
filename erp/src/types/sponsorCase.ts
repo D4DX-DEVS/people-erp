@@ -34,7 +34,7 @@ export interface SponsorCaseTable {
 
 export type SponsorshipStatus = "new" | "contacted" | "paid" | "cancelled";
 
-/** A row's active sponsorship, as the admin table editor shows it. */
+/** One of a row's active sponsorships, as the admin table editor shows it. */
 export interface RowSponsorship {
   _id: string;
   sponsorNumber: number;
@@ -44,17 +44,30 @@ export interface RowSponsorship {
   createdAt: string;
 }
 
+/**
+ * How far a case is funded. A case takes many sponsors: the active (not
+ * cancelled) pledges add up to `pledged`. With no amount in the table's amount
+ * column, `target` and `remaining` are null and the first sponsor closes it.
+ */
+export interface CaseFunding {
+  target: number | null;
+  pledged: number;
+  remaining: number | null;
+  sponsorCount: number;
+  /** Fully sponsored: no Sponsor button. */
+  sponsored: boolean;
+}
+
 export interface AdminSponsorCases {
   table: SponsorCaseTable;
   exists: boolean;
-  /** row id → its active sponsorship */
-  sponsored: Record<string, RowSponsorship>;
+  /** row id → its funding and active sponsorships (rows with none are absent) */
+  funding: Record<string, CaseFunding & { sponsors: RowSponsorship[] }>;
 }
 
-export interface PublicSponsorCaseRow {
+export interface PublicSponsorCaseRow extends CaseFunding {
   _id: string;
   cells: Record<string, string>;
-  sponsored: boolean;
 }
 
 export interface PublicSponsorCases {
@@ -80,10 +93,14 @@ export interface SponsorshipInput {
 }
 
 export interface SponsorshipResult {
+  /** The saved pledge — "Pay now" links the payment to it. */
+  _id: string;
   sponsorNumber: number;
   name: string;
   amount: number;
   rowId: string;
+  /** The case's funding including this pledge. */
+  funding: CaseFunding;
 }
 
 export interface Sponsorship {
@@ -99,6 +116,8 @@ export interface Sponsorship {
   amount: number;
   status: SponsorshipStatus;
   active: boolean;
+  /** The sponsor's "Pay now" payment, once Easebuzz confirmed it. */
+  payment?: { txnid: string; donation?: string; amount: number; mode?: string; paidAt: string } | null;
   handledBy?: { _id: string; name?: string } | null;
   createdAt: string;
   updatedAt: string;
@@ -125,14 +144,8 @@ export const SPONSOR_POSITION_LABELS: Record<SponsorCasePosition, string> = {
 export const DEFAULT_SPONSOR_TITLE = "Sponsor a Case";
 export const DEFAULT_ACTION_HEADER = "Action";
 
-/**
- * The number in a cell such as "₹12,00,000", "48,000" or "Rs. 6000/-",
- * or null when there is none. Used to pre-fill the sponsor amount.
- */
-export function amountFromCell(text?: string): number | null {
-  if (!text) return null;
-  const match = text.replace(/,/g, "").match(/\d+(\.\d+)?/);
-  if (!match) return null;
-  const n = Number(match[0]);
-  return Number.isFinite(n) && n >= 1 ? Math.round(n) : null;
+/** Share of a case pledged so far, in %; a sliver shows for any pledge at all. */
+export function fundedPercent({ target, pledged }: CaseFunding) {
+  if (!target || pledged <= 0) return 0;
+  return Math.min(100, Math.max(2, (pledged / target) * 100));
 }

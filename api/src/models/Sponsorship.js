@@ -2,9 +2,10 @@ const mongoose = require('mongoose');
 const franchisePlugin = require('../utils/franchisePlugin');
 
 /**
- * A visitor's offer to sponsor one row of the "Sponsor a Case" table on
- * /donate. While a sponsorship is active the row shows "Sponsored"; an admin
- * cancelling it (or deleting it) opens the case again.
+ * A visitor's pledge towards one row of the "Sponsor a Case" table on
+ * /donate. A case can have many sponsors: the active (not cancelled) amounts
+ * add up to what is sponsored, and the row shows "Sponsored" once they reach
+ * the case's amount. An admin cancelling (or deleting) one frees its share.
  */
 const STATUSES = ['new', 'contacted', 'paid', 'cancelled'];
 
@@ -27,9 +28,17 @@ const sponsorshipSchema = new mongoose.Schema({
   city: { type: String, required: true, trim: true, maxlength: 80 },
   amount: { type: Number, required: true, min: 1 },
   status: { type: String, enum: STATUSES, default: 'new' },
-  // status !== 'cancelled'; kept as its own field for the partial unique index
-  // (equality filters work on every MongoDB version, $in/$ne do not).
+  // status !== 'cancelled' — the pledges that count towards the case
   active: { type: Boolean, default: true },
+  // The sponsor's "Pay now" online payment, once Easebuzz confirmed it
+  // (set by easebuzzController; the first confirmed payment only).
+  payment: {
+    txnid: String,
+    donation: { type: mongoose.Schema.Types.ObjectId, ref: 'Donation' },
+    amount: Number,
+    mode: String,
+    paidAt: Date
+  },
   ipAddress: { type: String, default: '' },
   handledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
 }, {
@@ -38,11 +47,9 @@ const sponsorshipSchema = new mongoose.Schema({
 
 sponsorshipSchema.plugin(franchisePlugin);
 sponsorshipSchema.index({ franchise: 1, sponsorNumber: 1 }, { unique: true });
-// One active sponsor per case: two visitors submitting at once cannot both win.
-sponsorshipSchema.index(
-  { franchise: 1, row: 1 },
-  { unique: true, partialFilterExpression: { active: true }, name: 'one_active_sponsor_per_case' }
-);
+// Summing a case's active pledges. (The old unique index
+// one_active_sponsor_per_case is dropped at startup by config/database.js.)
+sponsorshipSchema.index({ franchise: 1, row: 1, active: 1 });
 sponsorshipSchema.index({ franchise: 1, createdAt: -1 });
 
 sponsorshipSchema.statics.STATUSES = STATUSES;
