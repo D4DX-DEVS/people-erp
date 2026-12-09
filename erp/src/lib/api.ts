@@ -1,4 +1,7 @@
 import type { DonatePage as DonatePageRecord, DonationCampaign, ManualContribution, ManualContributionInput, PublicDonatePage, PublicDonorsPage } from '@/types/donatePage';
+import type {
+  AdminSponsorCases, PublicSponsorCases, SponsorCaseTable, Sponsorship, SponsorshipInput, SponsorshipResult, SponsorshipStatus, SponsorshipsPage,
+} from '@/types/sponsorCase';
 
 // API Base URL - must come from environment variable
 // No fallback allowed for production safety
@@ -2602,6 +2605,28 @@ export const donatePage = {
     apiClient.request<ContributionsResult>(`/donate-page/contributions/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   removeContribution: (id: string) =>
     apiClient.request<ContributionsResult>(`/donate-page/contributions/${id}`, { method: 'DELETE' }),
+};
+
+// "Sponsor a Case" table on /donate — public table + sponsor form, admin table and submissions
+export const sponsorCases = {
+  getPublic: () => apiClient.request<PublicSponsorCases | null>('/sponsor-cases/public'),
+  nextNumber: () => apiClient.request<{ sponsorNumber: number }>('/sponsor-cases/public/next-number'),
+  sponsor: (data: SponsorshipInput) =>
+    apiClient.request<SponsorshipResult>('/sponsor-cases/public/sponsor', { method: 'POST', body: JSON.stringify(data) }),
+  get: () => apiClient.request<AdminSponsorCases>('/sponsor-cases'),
+  save: (data: Partial<SponsorCaseTable>) =>
+    apiClient.request<SponsorCaseTable>('/sponsor-cases', { method: 'PUT', body: JSON.stringify(data) }),
+  sponsorships: (params: { page?: number; limit?: number; status?: string; q?: string }) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') query.set(key, String(value));
+    });
+    return apiClient.request<SponsorshipsPage>(`/sponsor-cases/sponsorships?${query.toString()}`);
+  },
+  updateSponsorship: (id: string, status: SponsorshipStatus) =>
+    apiClient.request<Sponsorship>(`/sponsor-cases/sponsorships/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  removeSponsorship: (id: string) =>
+    apiClient.request<null>(`/sponsor-cases/sponsorships/${id}`, { method: 'DELETE' }),
 };
 
 // Application Configuration API

@@ -32,6 +32,7 @@ import {
   Video,
   Inbox,
   HeartHandshake,
+  Handshake,
   Bell,
   Download,
   PanelsTopLeft,
@@ -479,6 +480,13 @@ export const menuCategories: MenuCategory[] = [
         label: "Donation Page",
         permissions: ["website.read"],
         keywords: ["donate", "donation page", "payment page", "campaign", "fundraising", "goal", "progress", "donors"],
+      },
+      {
+        to: "/website-sponsor-cases",
+        icon: Handshake,
+        label: "Sponsor a Case",
+        permissions: ["website.read"],
+        keywords: ["sponsor", "sponsorship", "sponsor a case", "cases", "booking", "donation page", "table"],
       },
       {
         to: "/banners",

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight, Check, Copy, CreditCard, Heart, Landmark, LockKeyhole, ReceiptText, ShieldCheck, Smartphone, Sparkles, Wallet,
 } from "lucide-react";
@@ -15,9 +15,11 @@ import { DonorsList } from "@/components/site/DonorsList";
 import { useSiteData } from "@/hooks/useSiteData";
 import { useConfig } from "@/contexts/ConfigContext";
 import { resolveDonationDefaults } from "@/config/donationDefaults";
-import { donatePage } from "@/lib/api";
+import { donatePage, sponsorCases } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { DonatePageCard } from "@/types/donatePage";
+import type { PublicSponsorCases } from "@/types/sponsorCase";
+import { SponsorCasesSection } from "@/components/site/SponsorCasesSection";
 
 const PAY_METHODS = [
   { Icon: Smartphone, label: "UPI" },
@@ -225,6 +227,22 @@ export default function DonatePage() {
     refetchOnWindowFocus: true,
     retry: false,
   });
+  // "Sponsor a Case" table (null when the admin has it off). Re-read like the
+  // progress so cases others sponsor turn "Sponsored" without a reload.
+  const queryClient = useQueryClient();
+  const sponsorQuery = useQuery({
+    queryKey: ["sponsor-cases-public"],
+    queryFn: async () => (await sponsorCases.getPublic()).data ?? null,
+    refetchInterval: 60 * 1000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+  const markSponsored = (rowId: string) => {
+    queryClient.setQueryData<PublicSponsorCases | null>(["sponsor-cases-public"], (d) =>
+      d ? { ...d, rows: d.rows.map((r) => (r._id === rowId ? { ...r, sponsored: true } : r)) } : d,
+    );
+    queryClient.invalidateQueries({ queryKey: ["sponsor-cases-public"] });
+  };
   const [donateOpen, setDonateOpen] = useState(false);
   const [donateAmount, setDonateAmount] = useState<number | null>(null);
 
@@ -271,6 +289,11 @@ export default function DonatePage() {
   const ended = campaignSchedule(campaign.startDate, campaign.endDate).phase === "ended";
   const sections = page.sections || [];
 
+  const sponsor = sponsorQuery.data;
+  const sponsorBlock = sponsor && (
+    <SponsorCasesSection data={sponsor} onSponsored={markSponsored} onRefresh={() => sponsorQuery.refetch()} />
+  );
+
   const sectionsBlock = sections.length > 0 && (
     <PageBody flush>
       <PageSections sections={sections} />
@@ -289,6 +312,8 @@ export default function DonatePage() {
       <SiteBreadcrumbs items={[{ label: "Donate" }]} />
 
       {page.sectionsPosition === "top" && sectionsBlock}
+
+      {sponsor?.position !== "below" && sponsorBlock}
 
       <section className="bg-muted/40 py-6 sm:py-10">
         {/* Desktop: progress + donors on the left, the donate card pinned on
@@ -322,6 +347,8 @@ export default function DonatePage() {
           )}
         </div>
       </section>
+
+      {sponsor?.position === "below" && sponsorBlock}
 
       {page.sectionsPosition !== "top" && sectionsBlock}
 

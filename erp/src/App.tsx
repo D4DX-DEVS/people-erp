@@ -124,6 +124,7 @@ import WebsiteProjectPages from "./pages/WebsiteProjectPages";
 import WebsiteSchemePages from "./pages/WebsiteSchemePages";
 import WebsiteSchemePageBuilder from "./pages/WebsiteSchemePageBuilder";
 import WebsiteDonatePageBuilder from "./pages/WebsiteDonatePageBuilder";
+import WebsiteSponsorCases from "./pages/WebsiteSponsorCases";
 import WebsiteProjectPageBuilder from "./pages/WebsiteProjectPageBuilder";
 import FormBuilder from "./pages/FormBuilder";
 import ApplicationConsolidation from "./pages/ApplicationConsolidation";
@@ -281,6 +282,7 @@ const App = () => (
             <Route path="/website-scheme-pages" element={<AuthGuard><Layout><WebsiteSchemePages /></Layout></AuthGuard>} />
             <Route path="/website-scheme-pages/:schemeId" element={<AuthGuard><Layout><WebsiteSchemePageBuilder /></Layout></AuthGuard>} />
             <Route path="/website-donate-page" element={<AuthGuard><Layout><WebsiteDonatePageBuilder /></Layout></AuthGuard>} />
+            <Route path="/website-sponsor-cases" element={<AuthGuard><Layout><WebsiteSponsorCases /></Layout></AuthGuard>} />
             <Route path="/banners" element={<AuthGuard><Layout><Banners /></Layout></AuthGuard>} />
             <Route path="/news-events" element={<AuthGuard><Layout><NewsEvents /></Layout></AuthGuard>} />
             <Route path="/brochures" element={<AuthGuard><Layout><Brochures /></Layout></AuthGuard>} />

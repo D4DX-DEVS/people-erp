@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Eye, Plus, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowRight, Eye, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -38,6 +39,7 @@ const PROGRESS_TOGGLES: Array<{ key: keyof Omit<DonatePageProgress, 'title'>; la
 
 export default function WebsiteDonatePageBuilder() {
   const { toast } = useToast();
+  const navigate = useNavigate();
   const { hasAnyPermission } = useRBAC();
   const canWrite = hasAnyPermission(['website.write']);
 
@@ -418,6 +420,21 @@ export default function WebsiteDonatePageBuilder() {
           </div>
           <p className="text-sm text-muted-foreground">
             Shows the account, IFSC, UPI ID and QR code from Website Settings → Donation Section (only when that section is enabled and has an account), with copy buttons.
+          </p>
+        </CardHeader>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base">Sponsor a Case</CardTitle>
+            <Button type="button" variant="outline" size="sm" onClick={() => navigate('/website-sponsor-cases')}>
+              Manage cases & sponsorships<ArrowRight className="h-4 w-4 ml-1" />
+            </Button>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            A table of cases above or below the campaign progress, each with a Sponsor button and form. Its columns, rows, position and the
+            submitted sponsorships are managed on their own page (Website → Sponsor a Case) and saved there.
           </p>
         </CardHeader>
       </Card>
