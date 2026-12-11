@@ -61,6 +61,16 @@ const ORG_PRESETS = {
     website: 'www.peoplefoundation.org',
     websiteUrl: 'https://peoplefoundation.org',
     logoFilename: 'logo-peoplefoundation-wordmark.png',
+    // Donation receipt letterhead: full wordmark (mark + name) and the official
+    // address/contact lines. These win over Website Settings on the receipt.
+    receiptLogoFilename: 'logo-peoplefoundation-receipt.png',
+    receiptLetterhead: [
+      "People's Foundation, 29/1168 A, Ponmuliparambu,",
+      'Kottooli P.O, Arayidathupalam, Mavoor Road, Kozhikode - 673016',
+      'Tel: 0495-2743701',
+      'Mob: +91-9846888700',
+      'Email: info@peoplefoundation.org',
+    ],
     footerLogoFilename: 'logo-peoplefoundation-footer.svg',
     faviconFilename: 'logo-peoplefoundation.png',
     defaultTheme: 'blue',
@@ -123,6 +133,9 @@ function getOrgConfig() {
 
   // Derived helpers
   config.logoPath = path.join(__dirname, '../assets', config.logoFilename);
+  config.receiptLogoPath = config.receiptLogoFilename
+    ? path.join(__dirname, '../assets', config.receiptLogoFilename)
+    : config.logoPath;
   config.copyrightText = `© ${new Date().getFullYear()} ${config.copyrightHolder}. All rights reserved.`;
 
   return config;

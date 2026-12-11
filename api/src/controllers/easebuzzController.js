@@ -54,6 +54,7 @@ async function receiptOrg(franchiseId) {
     phone: contact.phone || s.contactPhone || orgConfig.phone,
     email: contact.email || s.contactEmail || orgConfig.email,
     website: s.websiteUrl || orgConfig.website,
+    letterhead: orgConfig.receiptLetterhead || null, // receipt header lines, when the deployment sets them
   };
 }
 

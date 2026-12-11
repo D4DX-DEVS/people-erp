@@ -100,7 +100,7 @@ class PDFReceiptService {
    * Receipt for an online donation, built in memory and returned as a Buffer.
    * data: { receiptNumber, date, amount, donor: { name, email, phone, pan },
    *         payment: { mode, paymentId, reference, bankRef },
-   *         org: { name, regNumber, address, phone, email, website } }
+   *         org: { name, regNumber, address, phone, email, website, letterhead? } }
    */
   generateDonationReceipt(data) {
     const org = { ...data.org, name: data.org.name.toUpperCase() };
@@ -109,7 +109,7 @@ class PDFReceiptService {
         size: 'A4',
         margin: MARGIN,
         info: {
-          Title: `Donation Receipt - ${data.receiptNumber}`,
+          Title: `Receipt - ${data.receiptNumber}`,
           Author: orgConfig.erpTitle,
           Subject: 'Donation Receipt',
           Creator: `${orgConfig.erpTitle} System`
@@ -120,8 +120,8 @@ class PDFReceiptService {
       doc.on('end', () => resolve(Buffer.concat(chunks)));
       doc.on('error', reject);
 
-      this._addHeader(doc, org);
-      this._addReceiptTitle(doc, 'DONATION RECEIPT');
+      this._addLetterhead(doc, org);
+      this._addReceiptTitle(doc, 'RECEIPT');
 
       doc.fontSize(9.5).font('Helvetica').fillColor(INK)
          .text(`Received with thanks from ${data.donor.name} the sum stated below as a donation to ${data.org.name}.`,
@@ -217,6 +217,48 @@ class PDFReceiptService {
     doc.lineWidth(1.2).strokeColor(INK)
        .moveTo(MARGIN, 112).lineTo(PAGE_W - MARGIN, 112).stroke();
     doc.y = 124;
+  }
+
+  /**
+   * Donation receipt header: the receipt logo on the left, contact lines
+   * right-aligned beside it. `org.letterhead` (from the org config) gives the
+   * exact lines; without it the name, address and contact are printed instead.
+   */
+  _addLetterhead(doc, org) {
+    const top = 36;
+    const logoW = 190;
+    const logoH = 54;
+    let hasLogo = false;
+    try {
+      if (orgConfig.receiptLogoPath && fs.existsSync(orgConfig.receiptLogoPath)) {
+        doc.image(orgConfig.receiptLogoPath, MARGIN, top, { fit: [logoW, logoH], align: 'left', valign: 'center' });
+        hasLogo = true;
+      }
+    } catch (e) { /* unsupported image format — header still renders without it */ }
+
+    const x = hasLogo ? MARGIN + logoW + 16 : MARGIN;
+    const width = PAGE_W - MARGIN - x;
+    let y = top;
+    if (!org.letterhead) {
+      doc.fontSize(13).font('Helvetica-Bold').fillColor(INK)
+         .text(org.name, x, y, { width, align: 'right', lineBreak: false });
+      y += 18;
+    }
+
+    const lines = [
+      org.regNumber && `Reg. No: ${org.regNumber}`,
+      ...(org.letterhead || [org.address, [org.phone, org.email, org.website].filter(Boolean).join('  |  ')]),
+    ].filter(Boolean);
+    doc.fontSize(8).font('Helvetica').fillColor(MUTED);
+    for (const line of lines) {
+      doc.text(line, x, y, { width, align: 'right', lineBreak: false });
+      y += 11;
+    }
+
+    const ruleY = Math.max(top + logoH, y) + 8;
+    doc.lineWidth(1.2).strokeColor(INK)
+       .moveTo(MARGIN, ruleY).lineTo(PAGE_W - MARGIN, ruleY).stroke();
+    doc.y = ruleY + 12;
   }
 
   _addReceiptTitle(doc, title = 'PAYMENT RECEIPT') {
