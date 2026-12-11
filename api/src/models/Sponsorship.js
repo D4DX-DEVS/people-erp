@@ -23,7 +23,7 @@ const sponsorshipSchema = new mongoose.Schema({
   }],
   name: { type: String, required: true, trim: true, maxlength: 120 },
   mobile: { type: String, required: true, trim: true, maxlength: 20 },
-  email: { type: String, required: true, trim: true, lowercase: true, maxlength: 160 },
+  email: { type: String, default: '', trim: true, lowercase: true, maxlength: 160 }, // optional
   country: { type: String, required: true, trim: true, maxlength: 80 },
   city: { type: String, required: true, trim: true, maxlength: 80 },
   amount: { type: Number, required: true, min: 1 },

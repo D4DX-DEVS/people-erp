@@ -261,7 +261,7 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
                     </TableCell>
                     <TableCell className="text-xs">
                       <a href={`tel:${s.mobile}`} className="flex items-center gap-1 hover:underline"><Phone className="h-3 w-3" />{s.mobile}</a>
-                      <a href={`mailto:${s.email}`} className="mt-0.5 flex items-center gap-1 break-all hover:underline"><Mail className="h-3 w-3 shrink-0" />{s.email}</a>
+                      {s.email && <a href={`mailto:${s.email}`} className="mt-0.5 flex items-center gap-1 break-all hover:underline"><Mail className="h-3 w-3 shrink-0" />{s.email}</a>}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">{formatINRExact(s.amount)}</TableCell>
                     <TableCell className="max-w-[16rem]">
@@ -329,7 +329,7 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
                     ['Sponsor amount', formatINRExact(viewing.amount)],
                     ['Name', viewing.name],
                     ['Mobile', viewing.mobile],
-                    ['Email', viewing.email],
+                    ['Email', viewing.email || '—'],
                     ['Country', viewing.country],
                     ['City', viewing.city],
                     ...(viewing.payment?.txnid

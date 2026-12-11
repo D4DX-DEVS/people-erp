@@ -292,7 +292,7 @@ function buildPdf(items, meta) {
           no: [{ text: String(s.sponsorNumber), bold: true, size: 9 }],
           date: [{ text: dateOnly(s.createdAt) }, { text: timeOnly(s.createdAt), color: '#475569' }],
           sponsor: [{ text: s.name, bold: true, size: 8.5 }, { text: [s.city, s.country].filter(Boolean).join(', '), color: '#475569' }],
-          contact: [{ text: s.mobile }, { text: s.email, color: '#475569' }],
+          contact: [{ text: s.mobile }, ...(s.email ? [{ text: s.email, color: '#475569' }] : [])],
           amount: [{ text: inr(s.amount), bold: true, size: 8.5 }],
           case: [{ text: caseText || '—' }],
           status: [

@@ -145,7 +145,7 @@ export function SponsorCaseDialog({ open, onOpenChange, row, columns, onSponsore
     const found: Errors = {};
     if (form.name.trim().length < 2) found.name = "Enter your full name.";
     if (!MOBILE_PATTERN.test(form.mobile.replace(/[\s()-]/g, ""))) found.mobile = "Enter a valid mobile number.";
-    if (!EMAIL_PATTERN.test(form.email.trim())) found.email = "Enter a valid email address.";
+    if (form.email.trim() && !EMAIL_PATTERN.test(form.email.trim())) found.email = "Enter a valid email address, or leave it blank.";
     if (form.country.trim().length < 2) found.country = "Select your country.";
     if (form.city.trim().length < 2) found.city = "Enter your city.";
     if (!(amountNum >= 1)) found.amount = "Enter a sponsor amount of at least ₹1.";
@@ -354,7 +354,7 @@ export function SponsorCaseDialog({ open, onOpenChange, row, columns, onSponsore
                   <p className="mt-1 text-lg font-extrabold tabular-nums text-primary [overflow-wrap:anywhere]">{formatINRExact(done.amount)}</p>
                 </div>
               </div>
-              <p className="max-w-sm text-xs text-muted-foreground">Please keep your sponsor number for reference. We will reach you on the mobile number and email you gave.</p>
+              <p className="max-w-sm text-xs text-muted-foreground">Please keep your sponsor number for reference. We will reach you on the contact details you gave.</p>
               <Button type="button" className="rounded-xl px-8" onClick={() => onOpenChange(false)}>Close</Button>
             </div>
           ) : (
@@ -384,7 +384,7 @@ export function SponsorCaseDialog({ open, onOpenChange, row, columns, onSponsore
                 <Field label="Mobile *" icon={Phone} error={errors.mobile}>
                   <input className={INPUT_CLASS} type="tel" inputMode="tel" placeholder="Mobile number" autoComplete="tel" maxLength={20} value={form.mobile} onChange={(e) => setField("mobile", e.target.value)} />
                 </Field>
-                <Field label="Email *" icon={Mail} error={errors.email}>
+                <Field label="Email (optional)" icon={Mail} error={errors.email}>
                   <input className={INPUT_CLASS} type="email" placeholder="you@example.com" autoComplete="email" maxLength={160} value={form.email} onChange={(e) => setField("email", e.target.value)} />
                 </Field>
               </div>

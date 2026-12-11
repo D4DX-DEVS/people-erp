@@ -46,7 +46,7 @@ The section is **off by default**. The donation page doesn't change until an adm
        │     └─ progress bar · "₹X sponsored" · "₹Y left"
        └─ "Sponsor" → sponsor form (dialog)
              ├─ left: case summary + "₹X sponsored of ₹T · ₹Y still needed · N sponsors"
-             ├─ right: sponsor no. (preview), name, mobile, email, country, city, amount
+             ├─ right: sponsor no. (preview), name, mobile, email (optional), country, city, amount
              └─ Submit sponsorship
                    └─ pledge saved → "How would you like to pay?"
                          ├─ Pay now  → Easebuzz checkout (pre-filled, amount fixed)
@@ -95,7 +95,7 @@ What "Pay now" does depends on how the site takes payments, in this order:
 
 1. **Online payment on (Easebuzz):** opens the donate dialog, retitled **"Pay your sponsorship"**.
    - The amount is **fixed** to the pledged amount, with no presets and no editing.
-   - Name, phone and email are pre-filled from the sponsor form.
+   - Name, phone and email (if given) are pre-filled from the sponsor form. Email is optional here too.
    - A PAN is still required above ₹50,000, as for any donation.
 2. **Payment link set (Website Settings → Donation):** opens the link in a new tab. This payment is **not linked** to the pledge.
 3. **Bank details shown:** scrolls to the bank / UPI card on the page. This payment is **not linked** either.
@@ -214,7 +214,7 @@ Shows **"Submission successful"** with the sponsor number and amount. The pledge
 | `sponsorNumber` | Unique per franchise |
 | `row` | The case's `SponsorCaseTable.rows._id` |
 | `caseDetails[]` | `{ label, value }`: the row as it read when the sponsor submitted |
-| `name`, `mobile`, `email`, `country`, `city` | Sponsor details (email lower-cased, mobile digits only) |
+| `name`, `mobile`, `email`, `country`, `city` | Sponsor details (email optional, `''` when left blank, lower-cased; mobile digits only) |
 | `amount` | The pledge, rounded to paise |
 | `status`, `active` | See [statuses](#sponsorship-statuses) |
 | `payment` | `{ txnid, donation, amount, mode, paidAt }`, set by a confirmed Pay now payment |
@@ -294,7 +294,7 @@ All routes are under `/api/sponsor-cases`. The franchise comes from the tenant r
 | Cell text | 2,000 characters |
 | Name | 2–120 characters |
 | Mobile | 7–15 digits, optional `+`; spaces, brackets and dashes removed |
-| Email | Standard format, up to 160 characters |
+| Email | Optional; if given, standard format, up to 160 characters |
 | Country / city | 2–80 characters |
 | Pledge | At least ₹1, at most the case's remaining amount (and a ₹1,000-crore sanity cap); rounded to paise; `5,00,000`-style text is rejected |
 | Online payment | ₹1 – ₹99,99,999 per Easebuzz transaction; PAN required above ₹50,000 |

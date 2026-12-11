@@ -258,7 +258,8 @@ function parseSponsor(body) {
   const mobile = cleanText(body.mobile, 30).replace(/[\s()-]/g, '');
   if (!MOBILE_PATTERN.test(mobile)) return { error: 'Enter a valid mobile number', field: 'mobile' };
   const email = cleanText(body.email, 160).toLowerCase();
-  if (!EMAIL_PATTERN.test(email)) return { error: 'Enter a valid email address', field: 'email' };
+  // Email is optional; a given one must be valid.
+  if (email && !EMAIL_PATTERN.test(email)) return { error: 'Enter a valid email address, or leave it blank', field: 'email' };
   const country = cleanText(body.country, 80);
   if (country.length < 2) return { error: 'Select your country', field: 'country' };
   const city = cleanText(body.city, 80);
