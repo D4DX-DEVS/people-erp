@@ -12,7 +12,9 @@ const easebuzzTransactionSchema = new mongoose.Schema({
   amount: { type: Number, required: true, min: 1 },
   donor: {
     name: { type: String, required: true },
-    email: { type: String, required: true },
+    // Optional; '' when the donor left it blank (Easebuzz got the
+    // organisation's contact email instead — see easebuzzController.initiate).
+    email: { type: String, default: '' },
     phone: { type: String, required: true },
     // Collected only for gifts above PAN_THRESHOLD (see easebuzzController)
     pan: { type: String, uppercase: true, trim: true },

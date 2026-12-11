@@ -95,7 +95,7 @@ const INPUT_CLASS =
   "h-full w-full min-w-0 bg-transparent text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground";
 
 /**
- * Collects the details Easebuzz requires (name, email, phone) — plus the PAN
+ * Collects the donor's details (name, phone, optional email) — plus the PAN
  * for gifts above ₹50,000 — and hands the donor to the Easebuzz hosted
  * checkout. The result comes back to /donate/status once Easebuzz redirects.
  */
@@ -135,7 +135,7 @@ export function OnlineDonateDialog({ open, onOpenChange, amount, donor: prefill,
     if (amountNum < 1) next.amount = "Enter an amount of at least ₹1.";
     if (donor.name.trim().length < 2) next.name = "Enter your full name.";
     if (!PHONE_PATTERN.test(donor.phone.replace(/[\s()-]/g, ""))) next.phone = "Enter a valid phone number.";
-    if (!EMAIL_PATTERN.test(donor.email.trim())) next.email = "Enter a valid email address.";
+    if (donor.email.trim() && !EMAIL_PATTERN.test(donor.email.trim())) next.email = "Enter a valid email address, or leave it blank.";
     if (needsPan && !PAN_PATTERN.test(donor.pan)) next.pan = "Enter a valid PAN, e.g. ABCDE1234F.";
     return next;
   };
@@ -323,7 +323,7 @@ export function OnlineDonateDialog({ open, onOpenChange, amount, donor: prefill,
                     onChange={(e) => setField("phone", e.target.value)}
                   />
                 </Field>
-                <Field label="Email *" icon={Mail} error={errors.email}>
+                <Field label="Email (optional)" icon={Mail} error={errors.email}>
                   <input
                     className={INPUT_CLASS}
                     type="email"

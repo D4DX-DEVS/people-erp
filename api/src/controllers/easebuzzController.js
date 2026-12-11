@@ -86,7 +86,7 @@ async function recordDonation(txn) {
       amount: txn.amount,
       method: 'online',
       status: 'completed',
-      anonymousDonor: { name: txn.donor.name, email: txn.donor.email, phone: txn.donor.phone },
+      anonymousDonor: { name: txn.donor.name, email: txn.donor.email || undefined, phone: txn.donor.phone },
       ...(txn.donor.pan && { tax: { panRequired: true, panNumber: txn.donor.pan } }),
       ...(txn.donor.anonymous && { preferences: { isAnonymous: true } }),
       paymentDetails: {
@@ -221,14 +221,22 @@ exports.initiate = async (req, res) => {
     if (name.length < 2) {
       return ResponseHelper.error(res, 'Enter your name (English letters)', 400);
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) {
-      return ResponseHelper.error(res, 'Enter a valid email address', 400);
+    // Email is optional for the donor; a given one must be valid.
+    if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200)) {
+      return ResponseHelper.error(res, 'Enter a valid email address, or leave it blank', 400);
     }
     if (!/^\+?\d{10,15}$/.test(phone)) {
       return ResponseHelper.error(res, 'Enter a valid phone number', 400);
     }
     if (panRequired && !PAN_PATTERN.test(pan)) {
       return ResponseHelper.error(res, `PAN is required for donations above ₹${PAN_THRESHOLD.toLocaleString('en-IN')}. Enter a valid PAN (e.g. ABCDE1234F)`, 400);
+    }
+
+    // Easebuzz requires an email. Without the donor's, the organisation's
+    // contact email goes to the gateway only; the donor's records stay blank.
+    const gatewayEmail = email || (await receiptOrg(req.franchiseId)).email;
+    if (!gatewayEmail) {
+      return ResponseHelper.error(res, 'Enter your email address to continue', 400);
     }
 
     const txnid = `DN${Date.now().toString(36)}${crypto.randomBytes(5).toString('hex')}`.toUpperCase();
@@ -250,7 +258,7 @@ exports.initiate = async (req, res) => {
         amount: amount.toFixed(2),
         productinfo: 'Donation',
         firstname: name,
-        email,
+        email: gatewayEmail,
         phone: phone.replace(/^\+/, ''),
         surl: callbackUrl,
         furl: callbackUrl,
