@@ -78,7 +78,7 @@ const optionalEnvVars = {
   OTP_RATE_LIMIT_SECONDS: 'Minimum interval between OTP requests in seconds',
 
   // Multi-Org Configuration
-  ORG_NAME: 'Organization key (baithuzzakath or people_foundation)',
+  ORG_NAME: 'Organization key (people_foundation)',
   ORG_DISPLAY_NAME: 'Override org display name',
   ORG_EMAIL: 'Override org contact email',
   ORG_PHONE: 'Override org phone number',

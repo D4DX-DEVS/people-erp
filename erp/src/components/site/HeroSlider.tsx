@@ -64,9 +64,9 @@ const SLIDES: SlideContent[] = [
  * Takes SHOUTY text down to Title Case, one capital per word.
  *
  * Applied per line and only when that line has no lowercase letter at all, so
- * "BAITHUZZAKATH KERALA" becomes "Baithuzzakath Kerala" while an already
+ * "PEOPLE'S FOUNDATION" becomes "People's Foundation" while an already
  * mixed-case line is returned untouched. Capitalising per word rather than per
- * line matters for names: sentence case would give "Baithuzzakath kerala".
+ * line matters for names: sentence case would give "People's foundation".
  */
 function sentenceCase(text: string): string {
   const letters = text.replace(/[^A-Za-z]/g, "");
@@ -80,7 +80,7 @@ function sentenceCase(text: string): string {
  * Splits an admin-supplied title into the two-line green/orange shape.
  *
  * An explicit separator wins — a newline, a colon or a pipe is where the author
- * meant the line to break ("Baithuzzakath Kerala: Revitalizing Lives"). Only
+ * meant the line to break ("People's Foundation: Revitalizing Lives"). Only
  * when there is none do we fall back to the built-in slides' shape of first
  * word, then the remainder.
  */

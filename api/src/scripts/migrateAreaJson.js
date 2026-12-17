@@ -9,8 +9,7 @@
  *   "Area Admin"      → area_admin
  *   "Area President"  → area_president
  *
- * These persons are COMMON ADMINS — active in every franchise (Peoples,
- * Baidh Zakat, …).  So after creating / verifying each User, the script
+ * These persons are COMMON ADMINS — active in every franchise.  So after creating / verifying each User, the script
  * upserts a UserFranchise record for EVERY active franchise.
  *
  * Safe to re-run:

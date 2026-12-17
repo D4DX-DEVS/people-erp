@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import { Mail, MapPin, Phone, Twitter } from "lucide-react";
 import { useConfig } from "@/contexts/ConfigContext";
 import { cn } from "@/lib/utils";
-import { resolveOfficeContact } from "@/config/orgContact";
 import { BrandMark } from "@/components/site/BrandMark";
 import {
   FacebookBrandIcon,
@@ -37,14 +36,11 @@ function ColumnDivider() {
 export function SiteFooter({ settings }: SiteFooterProps) {
   const { org } = useConfig();
   const contact = settings?.contactDetails || {};
-  // Last-resort office details for this deployment — see config/orgContact.ts
-  // for why the org payload alone is not enough.
-  const office = resolveOfficeContact(org.key);
   const social = settings?.socialMedia || {};
   const footer = settings?.footer || {};
   const year = new Date().getFullYear();
 
-  const address = contact.address || org.address || office.address;
+  const address = contact.address || org.address;
   const phone = contact.phone || org.phone;
   const email = contact.email || org.email;
 

@@ -1,7 +1,7 @@
 /**
  * Seed Franchises Script
  * ======================
- * Creates the initial franchise records for People Foundation and Baithuzzakath.
+ * Creates the People's Foundation franchise record.
  * Uses the existing orgConfig.js ORG_PRESETS as the source of truth.
  *
  * SAFE TO RUN MULTIPLE TIMES — fully idempotent (upserts by slug).
@@ -30,13 +30,6 @@ const FRANCHISE_SEEDS = [
     // Subdomain (people.peopleerp.com) is handled automatically via BASE_DOMAIN.
     // Add production domains here, e.g.:
     //   domains: ['erp.peoplefoundation.org', 'peoplefoundation.org']
-    domains: [],
-  },
-  {
-    slug: 'bz',
-    orgKey: 'baithuzzakath',
-    // Add production domains here, e.g.:
-    //   domains: ['erp.baithuzzakath.org', 'baithuzzakath.org']
     domains: [],
   },
 ];

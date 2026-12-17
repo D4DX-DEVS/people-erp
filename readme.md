@@ -811,7 +811,7 @@ Three built-in color themes applied via CSS custom properties:
 |---|---|---|
 | **Blue** | Blue palette | Default / neutral |
 | **Purple** | Purple palette | Alternative branding |
-| **Green** | Green palette | Baithuzzakath branding |
+| **Green** | Green palette | Alternative branding |
 
 ### Dark Mode
 

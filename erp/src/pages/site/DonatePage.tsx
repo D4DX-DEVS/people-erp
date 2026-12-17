@@ -13,8 +13,6 @@ import { CampaignProgress } from "@/components/site/CampaignProgress";
 import { campaignSchedule, formatINR } from "@/lib/donationCampaign";
 import { DonorsList } from "@/components/site/DonorsList";
 import { useSiteData } from "@/hooks/useSiteData";
-import { useConfig } from "@/contexts/ConfigContext";
-import { resolveDonationDefaults } from "@/config/donationDefaults";
 import { donatePage, sponsorCases } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { DonatePageCard } from "@/types/donatePage";
@@ -224,7 +222,6 @@ function BankDetailsCard({ details }: { details: BankDetails }) {
  */
 export default function DonatePage() {
   const navigate = useNavigate();
-  const { org } = useConfig();
   const { data: site } = useSiteData();
   const { data, isLoading, isError } = useQuery({
     queryKey: ["donate-page-public"],
@@ -292,7 +289,7 @@ export default function DonatePage() {
     bankName: donation.bankName,
     ifsc: donation.ifsc,
     upiId: donation.upiId,
-    qrImageUrl: donation.qrImageUrl || resolveDonationDefaults(org.key).qrImageUrl,
+    qrImageUrl: donation.qrImageUrl,
   };
   // Same rule as the home page's account strip.
   const hasBankDetails = !!donation.enabled && !!(donation.accountName || donation.accountNumber || donation.bankName);

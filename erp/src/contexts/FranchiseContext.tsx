@@ -7,7 +7,7 @@
  * used in the backend tenantResolver middleware.
  *
  * Consumers can use `useFranchise()` to get:
- *  - `franchiseSlug`  — e.g. "people" or "bz" (undefined on localhost without env override)
+ *  - `franchiseSlug`  — e.g. "people" (undefined on localhost without env override)
  *  - `isMultiTenant`  — true when a franchise is identified
  */
 import React, { createContext, useContext, useMemo, ReactNode } from 'react';

@@ -53,7 +53,7 @@ const FOOTER_RESERVE = 56;     // keep clear of the page-number footer
 const PHOTO_W = 99;            // passport photo box, 35mm x 45mm
 const PHOTO_H = 127;
 const HEAD_TOP = 40;           // top edge of the page-1 header band
-// Logo box is wide rather than square: a wordmark logo (e.g. Baithuzzakath's)
+// Logo box is wide rather than square: a wordmark logo
 // needs room to breathe, and 'fit' scales a square mark down to match anyway.
 const LOGO_W = 110;             // header logo box width (wordmark-friendly)
 const LOGO_H = 56;              // header logo box height

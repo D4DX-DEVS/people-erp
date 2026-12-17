@@ -468,8 +468,7 @@ export function SiteHeader({ navigation: navigationProp, preview = false }: Site
                 between the search and Donate, and it competed with the two
                 buttons that actually move a visitor on — the hero carries a
                 "Calculate Zakat" call to action, and below `lg` the tab bar
-                keeps a Calculator tab. Baithuzzakath floats it instead of
-                dropping it, from the opposite corner (see ZakatFab). */}
+                keeps a Calculator tab. */}
             {buttons.map((b, i) => renderButton(b, i))}
           </div>
         </div>

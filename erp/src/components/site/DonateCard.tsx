@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { BankAccount } from "@/config/donationDefaults";
+export interface BankAccount {
+  accountName?: string;
+  accountNumber?: string;
+  accountType?: string;
+  bankName?: string;
+  branch?: string;
+  ifsc?: string;
+}
 
 interface DonateCardProps {
   /** Scannable QR. The bundled asset already carries the "DONATE HERE" wordmark,

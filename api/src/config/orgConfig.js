@@ -1,9 +1,8 @@
 /**
  * Organization Configuration
  * 
- * Centralized org-aware configuration. The ORG_NAME env var determines
- * which NGO preset is loaded. Each deployment sets ORG_NAME to either
- * 'baithuzzakath' or 'people_foundation' — the rest auto-resolves.
+ * Centralized org configuration for People's Foundation. The preset below
+ * holds the defaults; ORG_NAME stays as the lookup key the rest of the code reads.
  * 
  * Individual fields can be overridden via env vars (ORG_DISPLAY_NAME,
  * ORG_REG_NUMBER, etc.) for fine-grained control without code changes.
@@ -13,41 +12,6 @@ const path = require('path');
 
 // ── Org Presets ──────────────────────────────────────────────────────────────
 const ORG_PRESETS = {
-  baithuzzakath: {
-    key: 'baithuzzakath',
-    displayName: 'Baithuzzakath',
-    tagline: 'Empowering Communities Through Zakat and Charitable Programs',
-    regNumber: 'KL/TC/123/2020',
-    address: 'Baithuzzakath Bhavan, Kozhikode, Kerala - 673001',
-    phone: '+91-495-2345678',
-    email: 'info@baithuzzakath.org',
-    supportEmail: 'support@baithuzzakath.org',
-    paymentsEmail: 'payments@baithuzzakath.org',
-    website: 'www.baithuzzakath.org',
-    websiteUrl: 'https://baithuzzakath.org',
-    // logo.png is the wordmark lockup, which is what reads as the brand in a
-    // header; the square emblem is too dense at that size, so it serves as the
-    // tab icon instead.
-    logoFilename: 'logo-baithuzzakath-wordmark.png',
-    footerLogoFilename: 'logo-baithuzzakath-footer.png',
-    faviconFilename: 'logo-baithuzzakath.png',
-    defaultTheme: 'green',
-    // Site palette, sampled from the logo. primary drives the header, links and
-    // the start of the hero gradient; gradient is where that gradient lands.
-    brandColors: { primary: '#15803d', gradient: '#65a30d' },
-    heroStyle: 'illustrated',
-    copyrightHolder: 'Baithuzzakath Kerala',
-    emailSenderName: 'Baithuzzakath',
-    erpTitle: 'Baithuzzakath ERP',
-    erpSubtitle: 'ERP Solution for NGOs',
-    heroSubtext: 'Transforming lives through transparent distribution of Zakat, supporting education, healthcare, and livelihood initiatives across Kerala',
-    aboutText: 'Baithuzzakath ERP is dedicated to the transparent and effective distribution of Zakat funds to support the underprivileged communities across Kerala. We run comprehensive programs in education, healthcare, housing, and livelihood development, ensuring that assistance reaches those who need it most.',
-    footerText: 'Dedicated to transparent Zakat distribution and community welfare across Kerala',
-    welcomeEmailText: 'your gateway to transparent and efficient Zakat distribution',
-    communityLabel: 'Islamic Values',
-    communityDescription: 'Guided by Islamic principles of charity, compassion, and social justice',
-  },
-
   people_foundation: {
     key: 'people_foundation',
     displayName: "People's Foundation",

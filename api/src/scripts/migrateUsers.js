@@ -30,10 +30,6 @@ const rbacService = require('../services/rbacService');
 const GLOBAL_SUPER_ADMIN_PHONE = '9876543211';
 const GLOBAL_SUPER_ADMIN_EMAIL = 'globaladmin@platform.org';
 
-// ── BZ franchise admin (Baithuzzakath) ─────────────────────────────────────
-const BZ_ADMIN_PHONE = '9876543210';   // super_admin for bz franchise
-const BZ_ADMIN_EMAIL = 'admin@baithuzzakath.org';
-
 // One canonical phone per role (Indian 10-digit); used for upsert so re-run is safe
 const ROLE_PHONES = {
   super_admin: '9876543200',  // People franchise super_admin (NOT global super admin)
@@ -472,11 +468,9 @@ async function ensureGlobalSuperAdmin() {
 /**
  * Step to create/ensure UserFranchise memberships:
  *  - All seeded role users → People's Foundation franchise (super_admin...scheme_coordinator)
- *  - BZ admin user        → Baithuzzakath franchise (super_admin)
  */
 async function ensureFranchiseMemberships() {
   const peopleFranchise = await Franchise.findOne({ slug: 'people' });
-  const bzFranchise     = await Franchise.findOne({ slug: 'bz' });
 
   if (!peopleFranchise) {
     console.warn('   ⚠️  "people" franchise not found — run npm run franchise:seed first');
@@ -509,53 +503,6 @@ async function ensureFranchiseMemberships() {
     }
   }
 
-  // ── BZ franchise: ensure bz super_admin user exists ─────────────────────
-  if (!bzFranchise) {
-    console.warn('   ⚠️  "bz" franchise not found — run npm run franchise:seed first');
-    return;
-  }
-
-  let bzUser = await User.findOne({ phone: BZ_ADMIN_PHONE });
-  if (!bzUser) {
-    bzUser = await User.create({
-      name: 'BZ Super Admin',
-      phone: BZ_ADMIN_PHONE,
-      email: BZ_ADMIN_EMAIL,
-      role: 'super_admin',
-      password: null,
-      isVerified: true,
-      isActive: true,
-      isSuperAdmin: false,   // bz admin is only a franchise admin, not global
-      adminScope: {
-        level: 'super',
-        permissions: {
-          canCreateUsers: true,
-          canManageProjects: true,
-          canManageSchemes: true,
-          canApproveApplications: true,
-          canViewReports: true,
-          canManageFinances: true
-        }
-      }
-    });
-    console.log(`   ✅ bz / super_admin (${BZ_ADMIN_PHONE}): user created`);
-  } else {
-    console.log(`   ⏭️  bz / super_admin (${BZ_ADMIN_PHONE}): user already exists`);
-  }
-
-  const bzExisting = await UserFranchise.findOne({ user: bzUser._id, franchise: bzFranchise._id });
-  if (!bzExisting) {
-    await UserFranchise.create({
-      user: bzUser._id,
-      franchise: bzFranchise._id,
-      role: 'super_admin',
-      isActive: true,
-      adminScope: bzUser.adminScope
-    });
-    console.log(`   ✅ bz / super_admin linked to bz franchise`);
-  } else {
-    console.log(`   ⏭️  bz / super_admin already linked to bz franchise`);
-  }
 }
 
 async function migrateBeneficiariesToUsers() {
@@ -631,7 +578,7 @@ async function run() {
     await assignUserRolesForMigratedUsers();
     console.log('');
 
-    console.log('📋 Step 5b: Ensuring UserFranchise memberships (people + bz admins)...');
+    console.log('📋 Step 5b: Ensuring UserFranchise memberships...');
     await ensureFranchiseMemberships();
     console.log('');
 
@@ -666,9 +613,6 @@ async function run() {
     Object.entries(ROLE_PHONES).forEach(([role, phone]) => {
       console.log('      %s: %s', role.padEnd(22), phone);
     });
-    console.log('');
-    console.log('   🏢 BAITHUZZAKATH franchise admin:');
-    console.log('      super_admin:            %s', BZ_ADMIN_PHONE);
     console.log('');
     console.log('   Login: enter phone → receive OTP in console (dev mode) → enter OTP');
 

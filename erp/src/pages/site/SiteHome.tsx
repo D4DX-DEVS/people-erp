@@ -17,7 +17,6 @@ import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { MobileBottomNav } from "@/components/site/MobileBottomNav";
 import { BackToTop } from "@/components/site/BackToTop";
-import { ZakatFab } from "@/components/site/ZakatFab";
 import { ScrollProgress } from "@/components/site/ScrollProgress";
 import { HeroSlider } from "@/components/site/HeroSlider";
 import { useSiteData, getYouTubeId, videoThumb } from "@/hooks/useSiteData";
@@ -36,10 +35,8 @@ import { AssociatesMarquee } from "@/components/site/AssociatesMarquee";
 import { VolunteerDonateBand } from "@/components/site/VolunteerDonateBand";
 import { DONATE_PAGE_PATH } from "@/types/donatePage";
 import { TestimonialsList } from "@/components/site/Testimonials";
-import { resolveDonationDefaults } from "@/config/donationDefaults";
 import { iconBadgeStyle, colorValue, colorTint, isDarkColor } from "@/lib/siteColors";
 import { resolveHomeLayout, resolveHomeHeading, isHomeSectionVisible, type HomeSectionKey, type HomeHeadingStyle } from "@/types/siteHome";
-import { usesFloatingZakatButton } from "@/config/orgFeatures";
 import { schemePath } from "@/lib/siteSchemes";
 import { cn } from "@/lib/utils";
 
@@ -70,11 +67,9 @@ export default function SiteHome() {
   const donation = s.donation || {};
   const donateLink = donation.paymentLink || s.hero?.ctaLink;
 
-  // Donate card content: whatever the admin saved under Website Settings →
-  // Donation wins; the org's built-in defaults only fill the gaps. Legacy
+  // Donate card content comes from Website Settings → Donation. Legacy
   // settings held one account in flat fields, so fold those into the list when
   // no bankAccounts array is present.
-  const orgDonationDefaults = resolveDonationDefaults(org.key);
   const legacyAccount = donation.accountNumber
     ? [{
         accountName: donation.accountName,
@@ -84,16 +79,12 @@ export default function SiteHome() {
       }]
     : [];
   const donateContent = {
-    qrImageUrl: donation.qrImageUrl || orgDonationDefaults.qrImageUrl,
+    qrImageUrl: donation.qrImageUrl,
     accounts: donation.bankAccounts?.length
       ? donation.bankAccounts
-      : legacyAccount.length
-        ? legacyAccount
-        : orgDonationDefaults.accounts,
-    // Finance contacts, not the general office ones: transfer proof goes to a
-    // different desk than enquiries, so contactDetails is only the last resort.
-    whatsapp: orgDonationDefaults.whatsapp || s.contactDetails?.whatsapp,
-    email: orgDonationDefaults.email || s.contactDetails?.email,
+      : legacyAccount,
+    whatsapp: s.contactDetails?.whatsapp,
+    email: s.contactDetails?.email,
   };
   // Associate logos come solely from Partners in the admin, which stores name,
   // uploaded logo and link. No bundled fallback: like every other section, the
@@ -632,9 +623,6 @@ export default function SiteHome() {
       <SitePopup popup={s.popup} />
       <MobileBottomNav />
       <BackToTop />
-      {/* The home page renders its own chrome rather than going through
-          SiteShell, so the floating shortcut has to be mounted here too. */}
-      {isHomeSectionVisible(s.homeLayout, "calculator") && usesFloatingZakatButton(org.key) && <ZakatFab />}
 
       {/* Video lightbox */}
       <VolunteerDialog open={volunteerOpen} onOpenChange={setVolunteerOpen} />

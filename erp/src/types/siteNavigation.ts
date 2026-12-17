@@ -127,7 +127,7 @@ function usedTargets(items: NavItem[]): Set<string> {
 /**
  * The About page's label, taken from the page the franchise actually published.
  *
- * This entry used to read "Baithuzzakath Kerala" outright. The automatic menu
+ * This entry used to be one organisation's name outright. The automatic menu
  * is shared by every franchise — it is what they all see before they customise
  * their header — so that put one organisation's name in another's navigation
  * the moment a second franchise existed. The published page already carries the

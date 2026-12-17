@@ -24,7 +24,9 @@ const franchiseCache = require('../utils/franchiseCache');
  */
 
 const BASE_DOMAIN = (process.env.BASE_DOMAIN || '').toLowerCase().trim();
-const DEFAULT_FRANCHISE_SLUG = (process.env.DEFAULT_FRANCHISE_SLUG || '').toLowerCase().trim();
+// This deployment serves People's Foundation only, so an unresolved request
+// always lands on its franchise record.
+const DEFAULT_FRANCHISE_SLUG = (process.env.DEFAULT_FRANCHISE_SLUG || 'people').toLowerCase().trim();
 
 // Paths that skip franchise resolution entirely
 const SKIP_PREFIXES = [
@@ -49,8 +51,7 @@ const OPTIONAL_FRANCHISE_PATHS = [
  *
  * Examples (BASE_DOMAIN = 'peopleerp.com'):
  *   people.peopleerp.com → 'people'
- *   bz.peopleerp.com     → 'bz'
- *   bz.staging.peopleerp.com → 'bz'  (strips any base suffix, takes first part)
+ *   people.staging.peopleerp.com → 'people'  (strips any base suffix, takes first part)
  *   peopleerp.com        → null  (no subdomain)
  *   localhost            → null
  *   127.0.0.1            → null
@@ -64,7 +65,7 @@ function extractSlugFromHostname(hostname) {
   // If BASE_DOMAIN is set, use it to identify the subdomain
   if (BASE_DOMAIN && host.endsWith(`.${BASE_DOMAIN}`)) {
     const withoutBase = host.slice(0, host.length - BASE_DOMAIN.length - 1); // remove '.base_domain'
-    // withoutBase might be 'people' or 'bz.staging' — take the first segment
+    // withoutBase might be 'people' or 'people.staging' — take the first segment
     return withoutBase.split('.')[0] || null;
   }
 

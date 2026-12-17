@@ -2,7 +2,7 @@ const { User, Location, Project, Scheme, Beneficiary, Application, Interview } =
 const bcrypt = require('bcryptjs');
 const orgConfig = require('../config/orgConfig');
 
-// Derive email domain from org config (e.g., 'baithuzzakath.org' from 'https://baithuzzakath.org')
+// Derive email domain from org config (e.g., 'peoplefoundation.org' from 'https://peoplefoundation.org')
 const emailDomain = orgConfig.email.split('@')[1] || 'example.org';
 
 /**

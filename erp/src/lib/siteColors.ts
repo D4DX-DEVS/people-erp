@@ -113,7 +113,7 @@ export function contrastWithWhite(rgb: { r: number; g: number; b: number }): num
  * Foundation cyan, #00B0E6, is 2.4:1 against white) would put the whole
  * navigation below AA, so the fill steps down in lightness until white text
  * clears 4.5:1. A colour that already passes is returned untouched, which is
- * why a darker brand like the Baithuzzakath green comes back unchanged.
+ * why a darker brand colour comes back unchanged.
  */
 function accentLightness(h: number, s: number, l: number): number {
   for (let candidate = l; candidate >= 12; candidate -= 1) {

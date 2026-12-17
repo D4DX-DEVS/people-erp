@@ -1491,7 +1491,7 @@ Complete API documentation for ${orgConfig.erpTitle} system serving all user rol
                           },
                           url: {
                             type: 'string',
-                            example: 'https://storage.baithuzzakath.org/docs/aadhaar_123.pdf',
+                            example: 'https://storage.example.org/docs/aadhaar_123.pdf',
                             description: 'URL of uploaded document'
                           },
                           fileName: {

@@ -1,5 +1,5 @@
 {
-  "name": "baithuzkath-api",
+  "name": "people-erp-api",
   "version": "1.0.0",
   "description": "People's Foundation ERP NGO Management System API",
   "main": "src/app.js",
@@ -26,7 +26,6 @@
     "demo:reset": "node src/scripts/seedDemoData.js --reset",
     "demo:clear": "node src/scripts/seedDemoData.js --clear",
     "locations:migrate": "node src/scripts/migrateLocations.js",
-    "sitepages:seed": "node src/scripts/seedSitePages.js",
     "images:compress": "node src/scripts/compressStoredImages.js",
     "migrate:users": "node src/scripts/migrateUsers.js",
     "update:footer-copyright": "node src/scripts/updateFooterCopyright.js",

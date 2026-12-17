@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useConfig } from "@/contexts/ConfigContext";
 import { useOrgLogos } from "@/hooks/useOrgLogoUrl";
 import bundledLogo from "@/assets/ppls-logo.png";
-import bundledFooterLogo from "@/assets/footer-logo.png";
+import bundledFooterLogo from "@/assets/ppls-logo-ftr.png";
 
 type BrandVariant = "primary" | "footer";
 

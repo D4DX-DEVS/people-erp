@@ -39,7 +39,6 @@ const WebsiteSettings = require('../models/WebsiteSettings');
 // mapping in seedFranchises.js.
 const SLUG_TO_ORG_KEY = {
   people: 'people_foundation',
-  bz: 'baithuzzakath',
 };
 
 // Logo slot → the preset field holding its filename, and the pair of fields it

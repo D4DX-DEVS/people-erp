@@ -772,7 +772,7 @@ export default function GlobalAdmin() {
             <div className="space-y-2">
               <Label>Slug <span className="text-destructive">*</span></Label>
               <Input
-                placeholder="e.g. people, bz"
+                placeholder="e.g. people"
                 value={newFranchise.slug}
                 onChange={e => setNewFranchise(f => ({ ...f, slug: e.target.value.toLowerCase() }))}
               />
@@ -789,7 +789,7 @@ export default function GlobalAdmin() {
             <div className="space-y-2">
               <Label>Org Key <span className="text-muted-foreground text-xs">(optional)</span></Label>
               <Input
-                placeholder="e.g. people_foundation, baithuzzakath"
+                placeholder="e.g. people_foundation"
                 value={newFranchise.orgKey}
                 onChange={e => setNewFranchise(f => ({ ...f, orgKey: e.target.value }))}
               />

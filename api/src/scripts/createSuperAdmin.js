@@ -2,7 +2,7 @@
  * Bootstrap Platform Super Admin
  * 
  * Creates a god-mode admin (User.isSuperAdmin = true) and links them
- * to both 'bz' and 'people' franchises as super_admin.
+ * to the 'people' franchise as super_admin.
  *
  * Usage: node src/scripts/createSuperAdmin.js
  */
@@ -59,7 +59,7 @@ async function run() {
   }
 
   // ── 2. Link to all franchises ─────────────────────────────────────────────
-  const franchises = await Franchise.find({ slug: { $in: ['bz', 'people'] } });
+  const franchises = await Franchise.find({ slug: 'people' });
 
   if (franchises.length === 0) {
     console.warn('\n⚠️  No franchises found — run `npm run franchise:seed` first');
@@ -93,7 +93,7 @@ async function run() {
   console.log('  Login URL : http://localhost:8080/login');
   console.log('  Phone     :', SUPER_ADMIN_PHONE);
   console.log('  OTP       : 123456  (ENABLE_TEST_LOGIN=true)');
-  console.log('  Access    : Both franchises (bz + people)');
+  console.log('  Access    : people franchise');
   console.log('════════════════════════════════════════════════\n');
 
   process.exit(0);
