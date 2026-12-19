@@ -11,6 +11,7 @@ import { toast } from "@/hooks/use-toast";
 import { useRBAC } from "@/hooks/useRBAC";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
+import TasksTodoWidget from "@/components/tasks/TasksTodoWidget";
 
 const statusColors = {
   pending: "bg-warning/10 text-warning border-warning/20",
@@ -275,6 +276,8 @@ export default function Dashboard() {
           />
         )}
       </div>
+
+      <TasksTodoWidget />
 
       <div className="grid gap-5 lg:grid-cols-5">
         {canViewApplications && (

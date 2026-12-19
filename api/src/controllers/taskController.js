@@ -238,7 +238,7 @@ exports.getAssignableUsers = async (req, res) => {
 exports.getTasks = async (req, res) => {
   try {
     const {
-      status, priority, role, assignee, search, overdue,
+      status, priority, role, assignee, search, overdue, open,
       sortBy = 'createdAt', sortOrder = 'desc',
       page = 1, limit = 20
     } = req.query;
@@ -253,6 +253,8 @@ exports.getTasks = async (req, res) => {
       if (role && TASK_ASSIGNEE_ROLES.includes(role)) filter['assignees.role'] = role;
       if (assignee && mongoose.Types.ObjectId.isValid(assignee)) filter['assignees.user'] = assignee;
     }
+    // open=true: everything still to do (not completed or cancelled)
+    if (open === 'true' && !filter.status) filter.status = { $nin: CLOSED_STATUSES };
     if (overdue === 'true') {
       filter.expectedEndDate = { $lt: startOfToday() };
       filter.status = filter.status && !CLOSED_STATUSES.includes(filter.status)

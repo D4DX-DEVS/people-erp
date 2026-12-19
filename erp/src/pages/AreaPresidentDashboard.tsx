@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { dashboard } from "@/lib/api";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import TasksTodoWidget from "@/components/tasks/TasksTodoWidget";
 
 const statusColors: Record<string, string> = {
   pending:  "bg-warning/10 text-warning border-warning/20",
@@ -112,6 +113,8 @@ export default function AreaPresidentDashboard() {
           description="Awaiting action"
         />
       </div>
+
+      <TasksTodoWidget />
 
       {/* Recent Applications */}
       <Card>

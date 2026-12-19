@@ -1775,6 +1775,7 @@ export const tasks = {
     assignee?: string;
     search?: string;
     overdue?: boolean;
+    open?: boolean;
     sortBy?: string;
     sortOrder?: string;
     page?: number;
