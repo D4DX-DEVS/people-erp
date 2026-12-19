@@ -1757,6 +1757,51 @@ export const reports = {
   delete: (reportId: string, data?: any) => extendedApiClient.request(`/reports/${reportId}`, { method: 'DELETE', body: data ? JSON.stringify(data) : undefined }),
 };
 
+// Task Management Module
+const toQuery = (params?: Record<string, any>) => {
+  if (!params) return '';
+  const clean = Object.fromEntries(
+    Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+  );
+  const qs = new URLSearchParams(clean as Record<string, string>).toString();
+  return qs ? `?${qs}` : '';
+};
+
+export const tasks = {
+  getAll: (params?: {
+    status?: string;
+    priority?: string;
+    role?: string;
+    assignee?: string;
+    search?: string;
+    overdue?: boolean;
+    sortBy?: string;
+    sortOrder?: string;
+    page?: number;
+    limit?: number;
+  }) => extendedApiClient.request(`/tasks${toQuery(params)}`),
+  getById: (id: string) => extendedApiClient.request(`/tasks/${id}`),
+  getAssignableUsers: (role: string, search?: string) =>
+    extendedApiClient.request(`/tasks/assignable-users${toQuery({ role, search })}`),
+  create: (data: any) =>
+    extendedApiClient.request('/tasks', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id: string, data: any) =>
+    extendedApiClient.request(`/tasks/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  delete: (id: string) => extendedApiClient.request(`/tasks/${id}`, { method: 'DELETE' }),
+  updateStatus: (id: string, status: string, comment?: string) =>
+    extendedApiClient.request(`/tasks/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, comment }),
+    }),
+  addComment: (id: string, text: string) =>
+    extendedApiClient.request(`/tasks/${id}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }),
+  deleteComment: (id: string, commentId: string) =>
+    extendedApiClient.request(`/tasks/${id}/comments/${commentId}`, { method: 'DELETE' }),
+};
+
 // Admin Reports Module
 export const adminReports = {
   getAll: (params?: {

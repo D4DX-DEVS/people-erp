@@ -132,6 +132,8 @@ import ConsolidatedReports from "./pages/ConsolidatedReports";
 import AdminReports from "./pages/AdminReports";
 import AdminReportFormBuilder from "./pages/AdminReportFormBuilder";
 import AdminReportFill from "./pages/AdminReportFill";
+import Tasks from "./pages/Tasks";
+import TaskDetail from "./pages/TaskDetail";
 import ProgramReports from "./pages/ProgramReports";
 import Profile from "./pages/Profile";
 import GlobalAdmin from "./pages/GlobalAdmin";
@@ -205,6 +207,8 @@ const App = () => (
             <Route path="/admin-reports" element={<AuthGuard><Layout><AdminReports /></Layout></AuthGuard>} />
             <Route path="/admin-reports/form-builder" element={<AuthGuard><Layout><AdminReportFormBuilder /></Layout></AuthGuard>} />
             <Route path="/admin-reports/fill" element={<AuthGuard><Layout><AdminReportFill /></Layout></AuthGuard>} />
+            <Route path="/tasks" element={<AuthGuard><Layout><Tasks /></Layout></AuthGuard>} />
+            <Route path="/tasks/:id" element={<AuthGuard><Layout><TaskDetail /></Layout></AuthGuard>} />
             <Route path="/program-reports" element={<AuthGuard><Layout><ProgramReports /></Layout></AuthGuard>} />
             <Route path="/applications/all" element={<AuthGuard><Layout><AllApplications /></Layout></AuthGuard>} />
             <Route path="/applications/pending" element={<AuthGuard><Layout><PendingApplications /></Layout></AuthGuard>} />

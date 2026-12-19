@@ -45,7 +45,7 @@ const notificationSchema = new mongoose.Schema({
   },
   category: {
     type: String,
-    enum: ['application_status', 'payment', 'reminder', 'announcement', 'alert', 'system', 'marketing'],
+    enum: ['application_status', 'payment', 'reminder', 'announcement', 'alert', 'system', 'marketing', 'task'],
     required: [true, 'Notification category is required']
   },
   priority: {
@@ -193,6 +193,10 @@ const notificationSchema = new mongoose.Schema({
     donorFollowUp: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'DonorFollowUp'
+    },
+    task: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Task'
     }
   },
   

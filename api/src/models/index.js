@@ -43,6 +43,9 @@ const AdminReport = require('./AdminReport');
 const AdminReportFormConfig = require('./AdminReportFormConfig');
 const AdminReportSubmission = require('./AdminReportSubmission');
 
+// Task Management Module
+const Task = require('./Task');
+
 // Program Report Module
 const ProgramReport = require('./ProgramReport');
 
@@ -97,6 +100,8 @@ module.exports = {
   AdminReport,
   AdminReportFormConfig,
   AdminReportSubmission,
+
+  Task,
 
   ProgramReport,
 

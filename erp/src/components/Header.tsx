@@ -1,4 +1,4 @@
-import { Bell, User, Menu, LogOut, Search, Clock, KeyRound, CheckCheck, FileText, AlertTriangle, X, RefreshCw, Loader2 } from "lucide-react";
+import { Bell, User, Menu, LogOut, Search, Clock, KeyRound, CheckCheck, FileText, AlertTriangle, X, RefreshCw, Loader2, ListTodo } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { useNotifications } from "@/hooks/useNotifications";
@@ -66,6 +66,8 @@ function NotificationIcon({ category }: { category: string }) {
       return <Clock className="h-4 w-4 text-yellow-500 shrink-0" />;
     case 'alert':
       return <AlertTriangle className="h-4 w-4 text-red-500 shrink-0" />;
+    case 'task':
+      return <ListTodo className="h-4 w-4 text-primary shrink-0" />;
     default:
       return <Bell className="h-4 w-4 text-muted-foreground shrink-0" />;
   }
@@ -74,9 +76,11 @@ function NotificationIcon({ category }: { category: string }) {
 /** Real notification bell with API integration */
 function NotificationBell() {
   const { notifications, unreadCount, loading, markAsRead, markAllAsRead, removeNotification } = useNotifications({ limit: 10 });
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="relative h-10 w-10 rounded-xl text-muted-foreground hover:text-foreground">
           <Bell className="h-5 w-5" />
@@ -122,7 +126,14 @@ function NotificationBell() {
                   className={`group flex items-start gap-3 px-4 py-3 border-b border-border/30 cursor-pointer hover:bg-muted/50 transition-colors ${
                     isUnread ? 'bg-muted/20' : ''
                   }`}
-                  onClick={() => { if (isUnread) markAsRead(notification._id); }}
+                  onClick={() => {
+                    if (isUnread) markAsRead(notification._id);
+                    // In-app links (e.g. a task) open their page; external links are left to the Notifications page
+                    if (notification.linkUrl?.startsWith('/')) {
+                      setOpen(false);
+                      navigate(notification.linkUrl);
+                    }
+                  }}
                 >
                           <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted">
                     <NotificationIcon category={notification.category} />

@@ -28,7 +28,9 @@ class NotificationService {
         relatedEntities = {},
         variables = {},
         templateId = null,
-        franchise = null
+        franchise = null,
+        linkUrl,
+        linkLabel
       } = notificationData;
 
       // Create notification record
@@ -39,6 +41,8 @@ class NotificationService {
         category,
         priority,
         relatedEntities,
+        linkUrl: linkUrl || undefined,
+        linkLabel: linkLabel || undefined,
         franchise: franchise || undefined,
         delivery: {
           status: 'sending',
@@ -974,6 +978,39 @@ class NotificationService {
         type: 'in_app', recipient, title, message, category, priority, relatedEntities, franchise, createdBy
       }).catch(err => console.error('In-app to recipient failed:', err))
     ];
+  }
+
+  // --- Task Assigned ---
+  // In-app (bell, links to the task) + push to each newly assigned user.
+  async notifyTaskAssigned(task, userIds, { createdBy, franchise } = {}) {
+    const ids = [...new Set((userIds || []).map(String))];
+    if (ids.length === 0) return;
+
+    const due = task.expectedEndDate
+      ? new Date(task.expectedEndDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+      : null;
+    const title = 'New task assigned';
+    const priorityLabel = (task.priority || 'medium').replace(/^./, (c) => c.toUpperCase());
+    const message = `${task.title}${due ? ` (due ${due})` : ''}. Priority: ${priorityLabel}.`.slice(0, 1000);
+    const priority = task.priority === 'urgent' ? 'critical' : (task.priority || 'medium');
+    const linkUrl = `/tasks/${task._id}`;
+    const relatedEntities = { task: task._id };
+    const pushData = { type: 'task_assigned', taskId: String(task._id) };
+
+    const jobs = [];
+    for (const recipient of ids) {
+      jobs.push(
+        this.sendNotification({
+          type: 'in_app', recipient, title, message, category: 'task', priority,
+          relatedEntities, linkUrl, linkLabel: 'Open task', franchise: franchise || task.franchise, createdBy
+        }).catch(err => console.error('Task in-app notification failed:', err.message)),
+        this.sendNotification({
+          type: 'push', recipient, title, message, category: 'task', priority,
+          relatedEntities, variables: pushData, franchise: franchise || task.franchise, createdBy
+        }).catch(err => console.error('Task push notification failed:', err.message))
+      );
+    }
+    await Promise.allSettled(jobs);
   }
 
   // --- Application Submitted ---

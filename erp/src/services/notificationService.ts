@@ -32,7 +32,7 @@ export interface Notification {
   linkUrl?: string;
   linkLabel?: string;
   type: 'sms' | 'email' | 'push' | 'in_app' | 'whatsapp';
-  category: 'application_status' | 'payment' | 'reminder' | 'announcement' | 'alert' | 'system' | 'marketing';
+  category: 'application_status' | 'payment' | 'reminder' | 'announcement' | 'alert' | 'system' | 'marketing' | 'task';
   priority: 'low' | 'medium' | 'high' | 'critical';
   recipients: NotificationRecipient[];
   relatedEntities?: NotificationEntity;
@@ -202,6 +202,7 @@ export const getNotificationMeta = (category: string, priority: string) => {
     alert: { color: 'text-red-500', icon: 'AlertTriangle' },
     system: { color: 'text-gray-500', icon: 'Settings' },
     marketing: { color: 'text-pink-500', icon: 'Star' },
+    task: { color: 'text-primary', icon: 'ListTodo' },
   };
 
   return meta[category] || { color: 'text-gray-500', icon: 'Bell' };

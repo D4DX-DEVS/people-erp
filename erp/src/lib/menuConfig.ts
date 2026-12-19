@@ -36,6 +36,7 @@ import {
   Bell,
   Download,
   PanelsTopLeft,
+  ListTodo,
   type LucideIcon,
 } from "lucide-react";
 
@@ -94,6 +95,13 @@ export const menuCategories: MenuCategory[] = [
         label: "Schemes",
         permissions: ["schemes.read.all", "schemes.read.assigned"],
         keywords: ["scheme", "plan"],
+      },
+      {
+        to: "/tasks",
+        icon: ListTodo,
+        label: "Tasks",
+        permissions: [],
+        keywords: ["task", "todo", "assignment", "my tasks", "task management"],
       },
       {
         to: "/admin-reports",
@@ -727,6 +735,13 @@ export const limitedAdminMenuCategories: MenuCategory[] = [
   {
     label: "Projects Management",
     items: [
+      {
+        to: "/tasks",
+        icon: ListTodo,
+        label: "Tasks",
+        permissions: [],
+        keywords: ["task", "todo", "assignment", "my tasks", "task management"],
+      },
       {
         to: "/admin-reports",
         icon: ClipboardList,
