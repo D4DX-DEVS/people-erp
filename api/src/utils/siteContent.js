@@ -116,7 +116,7 @@ async function resolveContentSource(source, limit, scope) {
     }
     case 'brochures':
       return Brochure.find({ status: 'active', ...scope }).sort({ createdAt: -1 }).limit(lim)
-        .select('title description fileUrl fileName category').lean();
+        .select('title description fileUrl fileName category coverImageUrl').lean();
     case 'partners':
       return Partner.find({ status: 'active', ...scope }).sort({ order: 1, createdAt: -1 }).limit(lim)
         .select('name logoUrl link').lean();

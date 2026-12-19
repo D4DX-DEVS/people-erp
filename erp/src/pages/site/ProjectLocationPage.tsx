@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { localiseTarget } from "@/lib/siteNav";
 import { ArrowLeft, CalendarDays, ExternalLink, Loader2, MapPin, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SiteShell, PageHero, PageBody } from "@/components/site/SiteShell";
@@ -134,12 +135,12 @@ export default function ProjectLocationPage() {
                       <h3 className="text-lg font-semibold leading-snug">{u.title}</h3>
                       {u.body && <p className="whitespace-pre-line text-sm text-muted-foreground">{u.body}</p>}
                       {u.link && (
-                        isExternal(u.link) ? (
+                        isExternal(localiseTarget(u.link)) ? (
                           <a href={u.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline" style={accent ? { color: accent } : undefined}>
                             Read more <ExternalLink className="h-3.5 w-3.5" />
                           </a>
                         ) : (
-                          <Link to={u.link} className="inline-flex items-center text-sm font-semibold text-primary hover:underline" style={accent ? { color: accent } : undefined}>
+                          <Link to={localiseTarget(u.link)} className="inline-flex items-center text-sm font-semibold text-primary hover:underline" style={accent ? { color: accent } : undefined}>
                             Read more
                           </Link>
                         )

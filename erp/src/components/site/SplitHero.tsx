@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { localiseTarget } from "@/lib/siteNav";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RichContent } from "@/components/site/RichContent";
@@ -29,8 +30,9 @@ export function SplitHero({
   const tone = heroTextColor(titleStyle);
   const go = () => {
     if (!ctaLink) return;
-    if (/^https?:\/\//i.test(ctaLink)) window.open(ctaLink, "_blank");
-    else navigate(ctaLink);
+    const link = localiseTarget(ctaLink);
+    if (/^https?:\/\//i.test(link)) window.open(link, "_blank");
+    else navigate(link);
   };
 
   return (

@@ -17,6 +17,8 @@ interface AddFieldPopoverProps {
   onAddField: (fieldType: string) => void;
   /** Admin-report forms: hide SCHEME_ONLY_FIELD_TYPES */
   hideSchemeOnlyTypes?: boolean;
+  /** Public forms (event registrations): hide these types too, e.g. uploads and tables */
+  hiddenTypes?: string[];
 }
 
 const fieldTypes = [
@@ -38,10 +40,10 @@ const fieldTypes = [
   { type: "auto_sum", label: "Auto Sum", icon: Sigma },
 ];
 
-export function AddFieldPopover({ onAddField, hideSchemeOnlyTypes = false }: AddFieldPopoverProps) {
-  const visibleTypes = hideSchemeOnlyTypes
-    ? fieldTypes.filter((t) => !SCHEME_ONLY_FIELD_TYPES.includes(t.type))
-    : fieldTypes;
+export function AddFieldPopover({ onAddField, hideSchemeOnlyTypes = false, hiddenTypes = [] }: AddFieldPopoverProps) {
+  const visibleTypes = fieldTypes.filter(
+    (t) => !(hideSchemeOnlyTypes && SCHEME_ONLY_FIELD_TYPES.includes(t.type)) && !hiddenTypes.includes(t.type),
+  );
   return (
     <Popover>
       <PopoverTrigger asChild>

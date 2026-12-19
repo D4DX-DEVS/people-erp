@@ -1,12 +1,13 @@
 import { RichContent } from "@/components/site/RichContent";
 import { useEffect, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
-import { Sparkles } from "lucide-react";
+import { CalendarDays, ClipboardList, MapPin, Sparkles, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { SiteShell, PageBody } from "@/components/site/SiteShell";
 import { SiteBreadcrumbs } from "@/components/site/SiteBreadcrumbs";
-import { website } from "@/lib/api";
+import { eventRegistrations, website, type PublicRegistrationForm } from "@/lib/api";
+import { formatWhen, registerPath } from "@/lib/registrationForm";
 
 /** How many other stories the sidebar shows. */
 const SIDEBAR_COUNT = 6;
@@ -18,6 +19,7 @@ export default function NewsDetailPage() {
   const [others, setOthers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [registration, setRegistration] = useState<PublicRegistrationForm | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -49,6 +51,20 @@ export default function NewsDetailPage() {
     return () => { mounted = false; };
   }, [id]);
 
+  // Events can take registrations (built under Event Registrations in the admin panel)
+  const eventId = item?.category === "event" ? item._id : null;
+  useEffect(() => {
+    setRegistration(null);
+    if (!eventId) return;
+    let mounted = true;
+    eventRegistrations.publicForm(eventId)
+      .then((res) => { if (mounted) setRegistration(res.data?.registration || null); })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, [eventId]);
+
+  const showRegistration = registration && registration.showOnEventPage && registration.state !== "closed";
+
   return (
     <SiteShell loading={loading}>
       <SiteBreadcrumbs
@@ -78,8 +94,46 @@ export default function NewsDetailPage() {
                   {item.publishDate && <span>{new Date(item.publishDate).toLocaleDateString()}</span>}
                 </div>
                 <h1 className="text-3xl font-bold md:text-4xl">{item.title}</h1>
+                {item.category === "event" && (item.eventDate || item.venue) && (
+                  <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 font-medium text-foreground/80">
+                    {item.eventDate && <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4 text-primary" />{formatWhen(item.eventDate)}</span>}
+                    {item.venue && <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4 text-primary" />{item.venue}</span>}
+                  </div>
+                )}
+                {showRegistration && (
+                  <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:p-5">
+                    <div className="min-w-0 space-y-1">
+                      <p className="flex items-center gap-2 font-semibold">
+                        <ClipboardList className="h-5 w-5 text-primary" />
+                        {registration.state === "open" ? "Registration is open" : registration.state === "full" ? "Registration is full" : "Registration opens soon"}
+                      </p>
+                      <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                        {registration.state === "open" && registration.seatsLeft !== null && (
+                          <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" />{registration.seatsLeft} seats left</span>
+                        )}
+                        {registration.state === "upcoming" && registration.opensAt && <span>Opens {formatWhen(registration.opensAt)}</span>}
+                        {registration.state === "open" && registration.closesAt && <span>Closes {formatWhen(registration.closesAt)}</span>}
+                      </p>
+                    </div>
+                    {registration.state === "open" && (
+                      <Button className="rounded-full px-6" asChild>
+                        <Link to={registerPath(registration.eventId)}>Register now</Link>
+                      </Button>
+                    )}
+                  </div>
+                )}
                 {item.imageUrl && (
-                  <img src={item.imageUrl} alt={item.title} className="mt-6 w-full rounded-3xl object-cover" />
+                  // Shown whole but height-capped: event posters are often
+                  // square or portrait, and at full column width they would
+                  // fill several screens.
+                  <div className="mt-6 flex justify-center overflow-hidden rounded-3xl bg-muted/40">
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title}
+                      decoding="async"
+                      className="max-h-[min(34rem,70vh)] w-auto max-w-full object-contain"
+                    />
+                  </div>
                 )}
                 <RichContent content={item.description} className="mt-8 max-w-none text-foreground/90" />
               </article>

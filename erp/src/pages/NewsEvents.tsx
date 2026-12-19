@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,8 +11,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { website } from "@/lib/api";
-import { Loader2, Plus, Edit, Trash2, Image as ImageIcon, Eye, Calendar } from "lucide-react";
+import { Loader2, Plus, Edit, Trash2, Image as ImageIcon, Eye, Calendar, CalendarDays, ClipboardList, MapPin } from "lucide-react";
 import { useRBAC } from "@/hooks/useRBAC";
+import { formatWhen, fromLocalInput, toLocalInput } from "@/lib/registrationForm";
 
 interface NewsEvent {
   _id: string;
@@ -20,6 +22,9 @@ interface NewsEvent {
   category: string;
   imageUrl: string;
   publishDate: string;
+  /** Events only: when and where it takes place */
+  eventDate?: string | null;
+  venue?: string;
   status: string;
   featured: boolean;
   views: number;
@@ -29,6 +34,7 @@ interface NewsEvent {
 export default function NewsEvents() {
   const { toast } = useToast();
   const { hasAnyPermission } = useRBAC();
+  const navigate = useNavigate();
   
   const canCreate = hasAnyPermission(['website.write', 'news.write']);
   const canEdit = hasAnyPermission(['website.write', 'news.write']);
@@ -54,6 +60,8 @@ export default function NewsEvents() {
   const [category, setCategory] = useState("news");
   const [status, setStatus] = useState("published");
   const [featured, setFeatured] = useState(false);
+  const [eventDate, setEventDate] = useState("");
+  const [venue, setVenue] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
 
@@ -126,6 +134,8 @@ export default function NewsEvents() {
     setCategory("news");
     setStatus("published");
     setFeatured(false);
+    setEventDate("");
+    setVenue("");
     setImageFile(null);
     setImagePreview("");
     setShowModal(true);
@@ -138,6 +148,8 @@ export default function NewsEvents() {
     setCategory(item.category);
     setStatus(item.status);
     setFeatured(item.featured);
+    setEventDate(toLocalInput(item.eventDate));
+    setVenue(item.venue || "");
     setImageFile(null);
     setImagePreview(item.imageUrl);
     setShowModal(true);
@@ -171,6 +183,10 @@ export default function NewsEvents() {
       formData.append('category', category);
       formData.append('status', status);
       formData.append('featured', featured.toString());
+      if (category === 'event') {
+        formData.append('eventDate', fromLocalInput(eventDate) || '');
+        formData.append('venue', venue.trim());
+      }
       
       if (imageFile) {
         formData.append('image', imageFile);
@@ -331,6 +347,12 @@ export default function NewsEvents() {
                   </Badge>
                 </div>
                 <CardTitle className="line-clamp-2">{item.title}</CardTitle>
+                {item.category === 'event' && (item.eventDate || item.venue) && (
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-medium text-foreground/80">
+                    {item.eventDate && <span className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4" />{formatWhen(item.eventDate)}</span>}
+                    {item.venue && <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="h-4 w-4 shrink-0" /><span className="truncate">{item.venue}</span></span>}
+                  </div>
+                )}
                 <CardDescription className="line-clamp-3">
                   {item.description}
                 </CardDescription>
@@ -347,6 +369,17 @@ export default function NewsEvents() {
                   </div>
                 </div>
                 <div className="flex gap-2">
+                  {item.category === 'event' && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      title="Registration form and registrations for this event"
+                      onClick={() => navigate(`/event-registrations?event=${item._id}`)}
+                    >
+                      <ClipboardList className="h-4 w-4 mr-1" />
+                      Registration
+                    </Button>
+                  )}
                   {canEdit && (
                     <Button
                       variant="outline"
@@ -456,6 +489,19 @@ export default function NewsEvents() {
                 </Select>
               </div>
             </div>
+
+            {category === 'event' && (
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>Event date &amp; time</Label>
+                  <Input type="datetime-local" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Venue</Label>
+                  <Input maxLength={300} value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="e.g. Town Hall, Kozhikode" />
+                </div>
+              </div>
+            )}
 
             <div className="flex items-center gap-2">
               <input

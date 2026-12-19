@@ -521,6 +521,13 @@ export const menuCategories: MenuCategory[] = [
         keywords: ["news", "event", "announcement"],
       },
       {
+        to: "/event-registrations",
+        icon: ClipboardList,
+        label: "Event Registrations",
+        permissions: ["website.read", "news.read"],
+        keywords: ["registration", "register", "event", "form", "google form", "attendance", "sign up"],
+      },
+      {
         to: "/brochures",
         icon: BookOpen,
         label: "Brochures",

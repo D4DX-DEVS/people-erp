@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Users, Sparkles, ChevronLeft, ChevronRight, Play, FileText, Download } from "lucide-react";
+import { Users, Sparkles, ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,8 @@ import { ProjectCard } from "@/components/site/ProjectCard";
 import { ContactSection } from "@/components/site/ContactSection";
 import { HorizontalTimeline } from "@/components/site/HorizontalTimeline";
 import { TestimonialsList } from "@/components/site/Testimonials";
+import { BrochureGrid } from "@/components/site/BrochureGrid";
+import { localiseTarget } from "@/lib/siteNav";
 import { getYouTubeId, videoThumb } from "@/hooks/useSiteData";
 import { cn } from "@/lib/utils";
 import { resolveIcon } from "@/lib/siteIcons";
@@ -115,8 +117,9 @@ export function SectionBlock({
 
   const goLink = (link?: string) => {
     if (!link) return;
-    if (isExternal(link)) window.open(link, "_blank");
-    else navigate(link);
+    const target = localiseTarget(link);
+    if (isExternal(target)) window.open(target, "_blank");
+    else navigate(target);
   };
 
   const items = section.items || [];
@@ -726,21 +729,7 @@ function ContentGrid({
       );
 
     case "brochures":
-      return (
-        <div className={`grid gap-4 ${colsClass(columns)}`}>
-          {items.map((br) => (
-            <a key={br._id} href={br.fileUrl} target="_blank" rel="noreferrer"
-              className="flex items-center gap-4 rounded-2xl border border-border/60 bg-card p-5 transition-shadow hover:shadow-lg">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><FileText className="h-6 w-6" /></div>
-              <div className="min-w-0 flex-1">
-                <h3 className="truncate font-semibold">{br.title}</h3>
-                {br.description && <p className="line-clamp-1 text-sm text-muted-foreground">{br.description}</p>}
-              </div>
-              <Download className="h-5 w-5 shrink-0 text-muted-foreground" />
-            </a>
-          ))}
-        </div>
-      );
+      return <BrochureGrid items={items} className={colsClass(columns)} />;
 
     case "partners":
       return (
@@ -754,8 +743,9 @@ function ContentGrid({
               return <div key={p._id} className="grayscale">{img}</div>;
             }
             // An internal path (e.g. "/p/some-page") navigates in-app; anything else opens as an external link.
-            return p.link.startsWith("/") ? (
-              <button key={p._id} onClick={() => navigate(p.link)} className="grayscale transition hover:grayscale-0">
+            const link = localiseTarget(p.link);
+            return link.startsWith("/") ? (
+              <button key={p._id} onClick={() => navigate(link)} className="grayscale transition hover:grayscale-0">
                 {img}
               </button>
             ) : (

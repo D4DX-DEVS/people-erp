@@ -186,7 +186,7 @@ async function projectExtras(projectId, associates, scope) {
   const linked = { status: 'active', showOnProjectPages: true, projects: projectId, ...scope };
   const partnerIds = associates && associates.visible ? (associates.partners || []) : [];
   const [brochures, testimonials, partners] = await Promise.all([
-    Brochure.find(linked).sort({ createdAt: -1 }).select('title description fileUrl fileName category').lean(),
+    Brochure.find(linked).sort({ createdAt: -1 }).select('title description fileUrl fileName category coverImageUrl').lean(),
     Testimonial.find(linked).sort({ order: 1, createdAt: -1 }).select('name designation location comment photoUrl').lean(),
     partnerIds.length
       ? Partner.find({ _id: { $in: partnerIds }, status: 'active', ...scope }).select('name logoUrl link').lean()

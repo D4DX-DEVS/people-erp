@@ -36,6 +36,19 @@ const newsEventSchema = new mongoose.Schema({
     default: Date.now
   },
 
+  // Events only: when and where it takes place (publishDate is when the post went up)
+  eventDate: {
+    type: Date,
+    default: null
+  },
+
+  venue: {
+    type: String,
+    trim: true,
+    maxlength: [300, 'Venue cannot exceed 300 characters'],
+    default: ''
+  },
+
   status: {
     type: String,
     enum: ['draft', 'published', 'archived'],

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Loader2, Sparkles } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Loader2, MapPin, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilterChips } from "@/components/site/FilterChips";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,6 +9,7 @@ import { SiteShell, PageHero, PageBody } from "@/components/site/SiteShell";
 import { SiteBreadcrumbs } from "@/components/site/SiteBreadcrumbs";
 import { website } from "@/lib/api";
 import { stripHtml } from "@/lib/richText";
+import { formatWhen } from "@/lib/registrationForm";
 
 const CATEGORIES = ["news", "event", "announcement", "success_story"];
 
@@ -89,6 +90,12 @@ export default function NewsListPage() {
                       {n.publishDate && <span>{new Date(n.publishDate).toLocaleDateString()}</span>}
                     </div>
                     <h3 className="text-lg font-semibold">{n.title}</h3>
+                    {n.category === "event" && (n.eventDate || n.venue) && (
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-medium text-foreground/80">
+                        {n.eventDate && <span className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4 text-primary" />{formatWhen(n.eventDate)}</span>}
+                        {n.venue && <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="h-4 w-4 shrink-0 text-primary" /><span className="line-clamp-1">{n.venue}</span></span>}
+                      </div>
+                    )}
                     <p className="line-clamp-3 text-sm text-muted-foreground">{stripHtml(n.description)}</p>
                   </CardContent>
                 </Card>

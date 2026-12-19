@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type TouchEvent as ReactTouch
 import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { localiseTarget } from "@/lib/siteNav";
 import { heroTextCss } from "@/lib/heroText";
 import type { HeroTextStyle } from "@/types/sitePage";
 
@@ -91,8 +92,9 @@ export function HeroBannerSlider({ banners, hero }: HeroBannerSliderProps) {
     if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
   };
 
-  const open = (link?: string) => {
-    if (!link) return;
+  const open = (saved?: string) => {
+    if (!saved) return;
+    const link = localiseTarget(saved);
     if (/^https?:\/\//i.test(link)) window.open(link, "_blank", "noopener");
     else window.location.assign(link);
   };

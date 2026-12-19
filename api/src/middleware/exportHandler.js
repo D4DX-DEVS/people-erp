@@ -2,7 +2,7 @@
  * Generic Export Handler Factory
  * 
  * Creates Express route handlers for exporting data from any Mongoose model.
- * Supports CSV and JSON export formats with configurable column definitions.
+ * Supports CSV, Excel (xlsx) and JSON export formats with configurable column definitions.
  * 
  * Usage:
  *   const { createExportHandler } = require('../middleware/exportHandler');
@@ -11,6 +11,7 @@
 
 const mongoose = require('mongoose');
 const { convertToCSV } = require('../utils/csvHelper');
+const { convertToXlsx } = require('../utils/xlsxHelper');
 const { buildFranchiseReadFilter } = require('../utils/franchiseFilterHelper');
 const { buildCoordinatorFilter, COORDINATOR_SCOPES, applyScopeFilter } = require('../utils/coordinatorScope');
 const ResponseHelper = require('../utils/responseHelper');
@@ -152,6 +153,15 @@ function createExportHandler(Model, options) {
         res.setHeader('Content-Disposition', `attachment; filename=${filename}`);
         // Add BOM for Excel UTF-8 compatibility
         return res.send('\ufeff' + csvString);
+      }
+
+      if (format === 'xlsx') {
+        const buffer = await convertToXlsx(data, resolvedColumns, filenamePrefix);
+        const dateStr = new Date().toISOString().split('T')[0];
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', `attachment; filename=${filenamePrefix}_${dateStr}.xlsx`);
+        res.setHeader('Content-Length', buffer.length);
+        return res.send(buffer);
       }
 
       // JSON format (default)

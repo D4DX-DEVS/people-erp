@@ -8,6 +8,7 @@
 const { getAnswerColumns } = require('../utils/formDataFilter');
 const { buildApplicationQueryFilter, buildApplicationSort } = require('../utils/applicationQueryFilter');
 const { buildFranchiseReadFilter } = require('../utils/franchiseFilterHelper');
+const { resolveExportColumns } = require('./applicationExportFields');
 
 // ==================== PAYMENTS ====================
 const paymentColumns = [
@@ -90,8 +91,13 @@ const applicationPopulate = [
   { path: 'project', select: 'name code' },
   { path: 'district', select: 'name' },
   { path: 'area', select: 'name' },
-  { path: 'unit', select: 'name' }
+  { path: 'unit', select: 'name' },
+  // Only used by admin-chosen export fields; a no-op when not selected
+  { path: 'state', select: 'name' },
+  { path: 'reviewedBy', select: 'name' },
+  { path: 'approvedBy', select: 'name' }
 ];
+const populatedPaths = new Set(applicationPopulate.map(p => p.path));
 
 // Same filter as the list page (GET /applications), so exports match it
 const applicationFilterBuilder = (filters, req) => buildApplicationQueryFilter(filters, req);
@@ -99,7 +105,14 @@ const applicationFilterBuilder = (filters, req) => buildApplicationQueryFilter(f
 // `includeAnswers=true` with a scheme selected adds one column per form question
 const wantsAnswers = (filters) => filters.includeAnswers === 'true' && !!filters.scheme;
 
+// `fields=key1,key2,...` = the columns the admin picked in the export dialog
+const wantsChosenFields = (filters) => typeof filters.fields === 'string' && filters.fields.trim() !== '';
+
 async function applicationColumnsBuilder(filters, req) {
+  if (wantsChosenFields(filters)) {
+    const chosen = await resolveExportColumns(filters.fields, filters.scheme, buildFranchiseReadFilter(req));
+    if (chosen.length > 0) return chosen;
+  }
   if (!wantsAnswers(filters)) return applicationColumns;
   return [...applicationColumns, ...await getAnswerColumns(filters.scheme, buildFranchiseReadFilter(req))];
 }
@@ -107,9 +120,13 @@ async function applicationColumnsBuilder(filters, req) {
 // formData holds base64 uploads (MBs per application): never load it whole,
 // only the answer fields the export needs.
 async function applicationSelectBuilder(filters, req) {
-  if (!wantsAnswers(filters)) return '-formData';
+  if (!wantsAnswers(filters) && !wantsChosenFields(filters)) return '-formData';
   const columns = await applicationColumnsBuilder(filters, req);
-  const paths = columns.map(c => (c.accessor.startsWith('formData.') ? c.accessor : c.accessor.split('.')[0]));
+  // Populated refs need their id field; anything else loads just its own path
+  const paths = columns.map((c) => {
+    const root = c.accessor.split('.')[0];
+    return populatedPaths.has(root) ? root : c.accessor;
+  });
   return [...new Set(paths)].join(' ');
 }
 

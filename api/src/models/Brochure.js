@@ -40,6 +40,17 @@ const brochureSchema = new mongoose.Schema({
     required: true
   },
 
+  // Optional cover picture shown on the public download cards
+  coverImageUrl: {
+    type: String,
+    default: ''
+  },
+
+  coverImageKey: {
+    type: String,
+    default: ''
+  },
+
   downloads: {
     type: Number,
     default: 0

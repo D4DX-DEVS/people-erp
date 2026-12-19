@@ -8,6 +8,13 @@ export function anchorOf(target: string): string | null {
 }
 
 const ABSOLUTE_URL = /^(https?:)?\/\//i;
+
+/**
+ * Addresses the public website is served from. Content edited there is often
+ * saved with these full addresses, so links on them count as this site's own
+ * pages on any address — including a local build — instead of jumping to it.
+ */
+const SITE_HOSTS = ["peoples-foundation.netlify.app"];
 const PROTOCOL_LINK = /^(mailto|tel|whatsapp|sms):/i;
 
 /** Does this target stay inside the app — a route or a home-page anchor — rather than leave it? */
@@ -24,8 +31,9 @@ export function isInAppTarget(target?: string): boolean {
  * build, a staging site, a second domain) it throws the visitor over to the live
  * site, and even on the live site it reloads the whole app instead of routing.
  *
- * A web address counts as "this site" when it is on the address being viewed, or
- * when it is `/p/<slug>` for a page this site has published. Anything else —
+ * A web address counts as "this site" when it is on the address being viewed or
+ * one of SITE_HOSTS, or when it is `/p/<slug>` for a page this site has
+ * published. Anything else —
  * another organisation's site, a file, a payment link — is left exactly as saved.
  */
 export function localiseTarget(target: string, pageSlugs: Iterable<string> = []): string {
@@ -37,7 +45,7 @@ export function localiseTarget(target: string, pageSlugs: Iterable<string> = [])
     return target;
   }
   const path = `${url.pathname}${url.search}${url.hash}`;
-  if (url.host === window.location.host) return path;
+  if (url.host === window.location.host || SITE_HOSTS.includes(url.host.toLowerCase())) return path;
 
   const page = url.pathname.match(/^\/p\/([^/]+)\/?$/);
   if (page && new Set(pageSlugs).has(decodeURIComponent(page[1]).toLowerCase())) return path;
@@ -63,6 +71,7 @@ export function goToSiteTarget(
   openInNewTab?: boolean,
 ): void {
   if (!target) return;
+  target = localiseTarget(target);
 
   if (openInNewTab) {
     window.open(target, "_blank", "noopener");

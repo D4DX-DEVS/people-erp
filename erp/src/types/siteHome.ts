@@ -14,7 +14,8 @@ export type HomeSectionKey =
   | "donation"
   | "faq"
   | "associates"
-  | "testimonials";
+  | "testimonials"
+  | "registrations";
 
 /** The copy at the top of a section. Empty/missing = the built-in wording. */
 export interface HomeHeadingText {
@@ -78,6 +79,12 @@ export const HOME_SECTIONS: HomeSectionDef[] = [
       subtitle: "Focused initiatives for a stronger, self-reliant community. Scroll to walk through each program — every card carries its own story.",
     },
     accent: true,
+  },
+  {
+    key: "registrations", label: "Event registrations",
+    description: "Events taking registrations whose form has “Show on the home page” on (Event Registrations → Settings). Hidden when there are none.",
+    heading: { eyebrow: "Events", title: "Register for Upcoming Events", subtitle: "Reserve your place — it takes a minute." },
+    accent: true, divider: true,
   },
   {
     key: "calculator", label: "Zakat calculator", description: "An interactive Zakat calculator, always available.",

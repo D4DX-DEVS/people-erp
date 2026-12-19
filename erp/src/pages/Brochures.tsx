@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { website } from "@/lib/api";
-import { Loader2, Plus, Edit, Trash2, FileText, Download, Calendar, FolderKanban } from "lucide-react";
+import { Loader2, Plus, Edit, Trash2, FileText, Download, Calendar, FolderKanban, ImageIcon, X } from "lucide-react";
 import { useRBAC } from "@/hooks/useRBAC";
 import { ProjectLinksField } from "@/components/site/ProjectLinksField";
 
@@ -22,6 +22,7 @@ interface Brochure {
   fileUrl: string;
   fileName: string;
   fileSize: number;
+  coverImageUrl?: string;
   downloads: number;
   status: string;
   createdAt: string;
@@ -69,6 +70,9 @@ export default function Brochures() {
   const [status, setStatus] = useState("active");
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [fileName, setFileName] = useState("");
+  // Cover picture: a new file, or the saved URL (cleared = remove on save)
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverPreview, setCoverPreview] = useState("");
   const [projectLinks, setProjectLinks] = useState<{ enabled: boolean; projects: string[] }>({ enabled: false, projects: [] });
 
   useEffect(() => {
@@ -127,6 +131,27 @@ export default function Brochures() {
     }
   };
 
+  const handleCoverSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!["image/jpeg", "image/png"].includes(file.type)) {
+      toast({ title: "Error", description: "Cover image must be a JPG or PNG", variant: "destructive" });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast({ title: "Error", description: "Cover image should be less than 10MB", variant: "destructive" });
+      return;
+    }
+    setCoverFile(file);
+    setCoverPreview(URL.createObjectURL(file));
+  };
+
+  const removeCover = () => {
+    setCoverFile(null);
+    setCoverPreview("");
+  };
+
   const handleCreate = () => {
     setEditingItem(null);
     setTitle("");
@@ -135,6 +160,8 @@ export default function Brochures() {
     setStatus("active");
     setPdfFile(null);
     setFileName("");
+    setCoverFile(null);
+    setCoverPreview("");
     setProjectLinks({ enabled: false, projects: [] });
     setShowModal(true);
   };
@@ -147,6 +174,8 @@ export default function Brochures() {
     setStatus(item.status);
     setPdfFile(null);
     setFileName(item.fileName);
+    setCoverFile(null);
+    setCoverPreview(item.coverImageUrl || "");
     setProjectLinks({ enabled: !!item.showOnProjectPages, projects: (item.projects || []).map((p) => p._id) });
     setShowModal(true);
   };
@@ -192,6 +221,11 @@ export default function Brochures() {
       
       if (pdfFile) {
         formData.append('file', pdfFile);
+      }
+      if (coverFile) {
+        formData.append('coverImage', coverFile);
+      } else if (editingItem?.coverImageUrl && !coverPreview) {
+        formData.append('removeCoverImage', 'true');
       }
 
       if (editingItem) {
@@ -378,7 +412,11 @@ export default function Brochures() {
                       </div>
                     )}
                   </div>
-                  <FileText className="h-12 w-12 text-red-500" />
+                  {item.coverImageUrl ? (
+                    <img src={item.coverImageUrl} alt={`${item.title} cover`} className="ml-4 h-24 w-20 shrink-0 rounded-md border object-cover" />
+                  ) : (
+                    <FileText className="h-12 w-12 text-red-500" />
+                  )}
                 </div>
               </CardHeader>
               <CardContent>
@@ -531,6 +569,31 @@ export default function Brochures() {
               )}
               <p className="text-sm text-muted-foreground">
                 PDF only, max 10MB
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Cover Image</Label>
+              {coverPreview ? (
+                <div className="flex items-start gap-4">
+                  <img src={coverPreview} alt="Cover preview" className="h-40 w-auto max-w-[12rem] rounded-md border object-contain bg-muted" />
+                  <div className="flex flex-col gap-2">
+                    <Button type="button" variant="outline" size="sm" asChild>
+                      <label className="cursor-pointer">
+                        <ImageIcon className="mr-1 h-4 w-4" /> Change
+                        <input type="file" accept="image/jpeg,image/png" className="hidden" onChange={handleCoverSelect} />
+                      </label>
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" onClick={removeCover}>
+                      <X className="mr-1 h-4 w-4" /> Remove
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Input type="file" accept="image/jpeg,image/png" onChange={handleCoverSelect} />
+              )}
+              <p className="text-sm text-muted-foreground">
+                Optional. Shown on the public Downloads page. JPG or PNG; a portrait image (like the brochure's front page) looks best.
               </p>
             </div>
 

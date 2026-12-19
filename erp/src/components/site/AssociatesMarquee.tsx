@@ -1,5 +1,6 @@
 import { useEffect, useRef, type MutableRefObject } from "react";
 import { Link } from "react-router-dom";
+import { localiseTarget } from "@/lib/siteNav";
 import { cn } from "@/lib/utils";
 
 export interface AssociateLogo {
@@ -69,11 +70,12 @@ function Tile({
   }
 
   const linkClass = cn(box, "hover:border-primary/40");
+  const href = localiseTarget(logo.href);
 
-  if (isInternalHref(logo.href)) {
+  if (isInternalHref(href)) {
     return (
       <Link
-        to={logo.href}
+        to={href}
         title={logo.name}
         tabIndex={duplicate ? -1 : undefined}
         draggable={false}
@@ -87,7 +89,7 @@ function Tile({
 
   return (
     <a
-      href={logo.href}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       title={logo.name}

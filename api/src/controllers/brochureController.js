@@ -4,6 +4,11 @@ const { uploadToSpaces, deleteFromSpaces } = require('../utils/s3Upload');
 const { buildFranchiseReadFilter, buildFranchiseMatchStage, getWriteFranchiseId } = require('../utils/franchiseFilterHelper');
 const { parseProjectLinks } = require('../utils/siteContent');
 
+const COVER_IMAGE_MIMES = ['image/jpeg', 'image/jpg', 'image/png'];
+
+// Multer .fields() puts uploads in req.files[name][0]
+const uploadedFile = (req, name) => (req.files && req.files[name] && req.files[name][0]) || null;
+
 class BrochureController {
   /**
    * Get all brochures
@@ -58,7 +63,7 @@ class BrochureController {
       if (typeof category === 'string') query.category = category;
 
       const brochures = await Brochure.find(query)
-        .select('-createdBy -updatedBy -__v -projects -showOnProjectPages')
+        .select('-createdBy -updatedBy -__v -projects -showOnProjectPages -coverImageKey')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(parseInt(limit));
@@ -111,19 +116,25 @@ class BrochureController {
     try {
       const { title, description, category, status } = req.body;
       const userId = req.user._id;
+      const file = uploadedFile(req, 'file');
+      const cover = uploadedFile(req, 'coverImage');
 
       // Check if file is uploaded
-      if (!req.file) {
+      if (!file) {
         return ResponseHelper.error(res, 'File is required', 400);
       }
 
       // Validate file type (PDF only)
-      if (req.file.mimetype !== 'application/pdf') {
+      if (file.mimetype !== 'application/pdf') {
         return ResponseHelper.error(res, 'Only PDF files are allowed', 400);
+      }
+      if (cover && !COVER_IMAGE_MIMES.includes(cover.mimetype)) {
+        return ResponseHelper.error(res, 'Cover image must be a JPG or PNG', 400);
       }
 
       // Upload file to Spaces
-      const uploadResult = await uploadToSpaces(req.file, 'brochures');
+      const uploadResult = await uploadToSpaces(file, 'brochures');
+      const coverResult = cover ? await uploadToSpaces(cover, 'brochures/covers') : null;
 
       const links = await parseProjectLinks(req.body, buildFranchiseReadFilter(req));
 
@@ -135,8 +146,10 @@ class BrochureController {
         ...links,
         fileUrl: uploadResult.fileUrl,
         fileKey: uploadResult.key,
-        fileName: req.file.originalname,
+        fileName: file.originalname,
         fileSize: uploadResult.size,
+        coverImageUrl: coverResult ? coverResult.fileUrl : '',
+        coverImageKey: coverResult ? coverResult.key : '',
         createdBy: userId,
         franchise: req.franchiseId || null  // Multi-tenant
       });
@@ -165,25 +178,39 @@ class BrochureController {
         return ResponseHelper.error(res, 'Brochure not found', 404);
       }
 
-      // Update file if new file uploaded
-      if (req.file) {
-        // Validate file type
-        if (req.file.mimetype !== 'application/pdf') {
-          return ResponseHelper.error(res, 'Only PDF files are allowed', 400);
-        }
+      const file = uploadedFile(req, 'file');
+      const cover = uploadedFile(req, 'coverImage');
+      if (file && file.mimetype !== 'application/pdf') {
+        return ResponseHelper.error(res, 'Only PDF files are allowed', 400);
+      }
+      if (cover && !COVER_IMAGE_MIMES.includes(cover.mimetype)) {
+        return ResponseHelper.error(res, 'Cover image must be a JPG or PNG', 400);
+      }
 
+      // Update file if new file uploaded
+      if (file) {
         // Delete old file
         if (brochure.fileKey) {
           await deleteFromSpaces(brochure.fileKey);
         }
 
         // Upload new file
-        const uploadResult = await uploadToSpaces(req.file, 'brochures');
+        const uploadResult = await uploadToSpaces(file, 'brochures');
 
         brochure.fileUrl = uploadResult.fileUrl;
         brochure.fileKey = uploadResult.key;
-        brochure.fileName = req.file.originalname;
+        brochure.fileName = file.originalname;
         brochure.fileSize = uploadResult.size;
+      }
+
+      // New cover replaces the old one; removeCoverImage=true just drops it
+      if (cover || req.body.removeCoverImage === 'true') {
+        if (brochure.coverImageKey) {
+          await deleteFromSpaces(brochure.coverImageKey).catch(() => {});
+        }
+        const coverResult = cover ? await uploadToSpaces(cover, 'brochures/covers') : null;
+        brochure.coverImageUrl = coverResult ? coverResult.fileUrl : '';
+        brochure.coverImageKey = coverResult ? coverResult.key : '';
       }
 
       // Update fields
@@ -225,6 +252,9 @@ class BrochureController {
       // Delete file from Spaces
       if (brochure.fileKey) {
         await deleteFromSpaces(brochure.fileKey);
+      }
+      if (brochure.coverImageKey) {
+        await deleteFromSpaces(brochure.coverImageKey).catch(() => {});
       }
 
       await Brochure.findOneAndDelete({ _id: id, franchise: req.franchiseId });

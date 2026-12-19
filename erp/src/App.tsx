@@ -108,6 +108,9 @@ import ErrorAnalytics from "./pages/ErrorAnalytics";
 import TimelineDemo from "./pages/TimelineDemo";
 import WebsiteSettings from "./pages/WebsiteSettings";
 import NewsEvents from "./pages/NewsEvents";
+import EventRegistrations from "./pages/EventRegistrations";
+import EventRegistrationManage from "./pages/EventRegistrationManage";
+import EventRegisterPage from "./pages/site/EventRegisterPage";
 import Brochures from "./pages/Brochures";
 import Partners from "./pages/Partners";
 import Banners from "./pages/Banners";
@@ -166,6 +169,7 @@ const App = () => (
             <Route path="/blogs" element={<BlogListPage />} />
             <Route path="/news" element={<NewsListPage />} />
             <Route path="/news/:id" element={<NewsDetailPage />} />
+            <Route path="/events/:eventId/register" element={<EventRegisterPage />} />
             <Route path="/videos" element={<VideosListPage />} />
             <Route path="/media" element={<MediaListPage />} />
             <Route path="/projects-hub" element={<ProjectsListPage />} />
@@ -293,6 +297,8 @@ const App = () => (
             <Route path="/website-sponsor-cases" element={<AuthGuard><Layout><WebsiteSponsorCases /></Layout></AuthGuard>} />
             <Route path="/banners" element={<AuthGuard><Layout><Banners /></Layout></AuthGuard>} />
             <Route path="/news-events" element={<AuthGuard><Layout><NewsEvents /></Layout></AuthGuard>} />
+            <Route path="/event-registrations" element={<AuthGuard><Layout><EventRegistrations /></Layout></AuthGuard>} />
+            <Route path="/event-registrations/:id" element={<AuthGuard><Layout><EventRegistrationManage /></Layout></AuthGuard>} />
             <Route path="/brochures" element={<AuthGuard><Layout><Brochures /></Layout></AuthGuard>} />
             <Route path="/partners" element={<AuthGuard><Layout><Partners /></Layout></AuthGuard>} />
             <Route path="/website-faqs" element={<AuthGuard><Layout><WebsiteFAQs /></Layout></AuthGuard>} />

@@ -72,11 +72,15 @@ interface FieldEditorProps {
   availableFields?: Field[];
   /** Admin-report forms: hide the field types only scheme forms support */
   hideSchemeOnlyTypes?: boolean;
+  /** Public forms (event registrations): types not offered; also hides scoring, profile auto-fill and the list-filter switch */
+  hiddenTypes?: string[];
   /** Number fields of the whole form, offered as sources when this is an auto-sum field */
   summableFields?: { id: number; label: string; pageId: number; pageTitle: string }[];
 }
 
-export function FieldEditor({ field, onUpdate, onDelete, onMoveUp, onMoveDown, availableFields = [], hideSchemeOnlyTypes = false, summableFields = [] }: FieldEditorProps) {
+export function FieldEditor({ field, onUpdate, onDelete, onMoveUp, onMoveDown, availableFields = [], hideSchemeOnlyTypes = false, hiddenTypes, summableFields = [] }: FieldEditorProps) {
+  const publicForm = hiddenTypes !== undefined;
+  const offers = (type: string) => !hiddenTypes?.includes(type);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showConditional, setShowConditional] = useState(false);
   const [showScoring, setShowScoring] = useState(false);
@@ -157,12 +161,12 @@ export function FieldEditor({ field, onUpdate, onDelete, onMoveUp, onMoveDown, a
                   <SelectItem value="select">Dropdown</SelectItem>
                   <SelectItem value="multiselect">Multi-Select</SelectItem>
                   <SelectItem value="radio">Radio</SelectItem>
-                  <SelectItem value="file">File Upload</SelectItem>
+                  {offers("file") && <SelectItem value="file">File Upload</SelectItem>}
                   {!hideSchemeOnlyTypes && <SelectItem value="profile_photo">Profile Photo</SelectItem>}
                   <SelectItem value="title">Title/Heading</SelectItem>
                   {/* <SelectItem value="html">HTML Editor</SelectItem> */}
                   {/* <SelectItem value="group">Field Group</SelectItem> */}
-                  <SelectItem value="row">Row/Column</SelectItem>
+                  {offers("row") && <SelectItem value="row">Row/Column</SelectItem>}
                   {!hideSchemeOnlyTypes && <SelectItem value={AUTO_SUM_TYPE}>Auto Sum</SelectItem>}
                 </SelectContent>
               </Select>
@@ -295,7 +299,7 @@ export function FieldEditor({ field, onUpdate, onDelete, onMoveUp, onMoveDown, a
                 />
               )}
 
-              {field.type === "select" && (
+              {field.type === "select" && !publicForm && (
                 <div className="flex items-center justify-between rounded-md border px-3 py-2">
                   <div>
                     <Label className="text-xs">Use as application filter</Label>
@@ -521,7 +525,7 @@ export function FieldEditor({ field, onUpdate, onDelete, onMoveUp, onMoveDown, a
                   <Zap className="h-3 w-3 mr-1" />
                   Conditional Logic
                 </Button>
-                {isScorableType(field.type) && (
+                {isScorableType(field.type) && !publicForm && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -532,7 +536,7 @@ export function FieldEditor({ field, onUpdate, onDelete, onMoveUp, onMoveDown, a
                     Scoring {field.scoring?.enabled ? `(${field.scoring.maxPoints} pts)` : ''}
                   </Button>
                 )}
-                {supportsProfileAutoFill(field.type) && (
+                {supportsProfileAutoFill(field.type) && !publicForm && (
                   <Button
                     variant="outline"
                     size="sm"

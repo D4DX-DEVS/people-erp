@@ -29,6 +29,7 @@ import { ZakatCalculator } from "@/components/site/ZakatCalculator";
 import { AnimatedCounter } from "@/components/site/AnimatedCounter";
 import { Reveal } from "@/components/site/Reveal";
 import { SectionHeading, textStyle, eyebrowStyle } from "@/components/site/SectionHeading";
+import { EventRegistrationsBand } from "@/components/site/EventRegistrationsBand";
 import { AnimatedTitle } from "@/components/site/AnimatedTitle";
 import { SchemesStack } from "@/components/site/SchemesStack";
 import { AssociatesMarquee } from "@/components/site/AssociatesMarquee";
@@ -568,6 +569,9 @@ export default function SiteHome() {
           <AssociatesMarquee logos={associateLogos} />
         </div>
       </section>
+    ),
+    registrations: () => (
+      <EventRegistrationsBand heading={<SectionHeading {...heading("registrations")} colors={heading("registrations")} />} />
     ),
     testimonials: () => testimonials.length > 0 && (
       <section id="testimonials" className="scroll-mt-20 bg-[#faf7f2] py-6 sm:py-10">

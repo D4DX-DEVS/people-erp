@@ -3,7 +3,10 @@ const router = express.Router();
 const brochureController = require('../controllers/brochureController');
 const { authenticate, crossFranchiseResolver } = require('../middleware/auth');
 const { hasAnyPermission } = require('../middleware/rbacMiddleware');
-const { uploadSingleMemory } = require('../middleware/upload');
+const { uploadFieldsMemory } = require('../middleware/upload');
+
+// The PDF and its optional cover picture
+const brochureUpload = uploadFieldsMemory([{ name: 'file', maxCount: 1 }, { name: 'coverImage', maxCount: 1 }]);
 
 /**
  * @route   GET /api/brochures/public
@@ -38,7 +41,7 @@ router.get('/:id', brochureController.getById);
 router.post('/',
   authenticate, crossFranchiseResolver,
   hasAnyPermission(['website.write', 'brochures.write']),
-  uploadSingleMemory('file'),
+  brochureUpload,
   brochureController.create
 );
 
@@ -50,7 +53,7 @@ router.post('/',
 router.put('/:id',
   authenticate, crossFranchiseResolver,
   hasAnyPermission(['website.write', 'brochures.write']),
-  uploadSingleMemory('file'),
+  brochureUpload,
   brochureController.update
 );
 

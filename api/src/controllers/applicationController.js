@@ -12,6 +12,7 @@ const applicationPdfService = require('../services/applicationPdfService');
 const { calculateApplicationScore } = require('../utils/scoringEngine');
 const { applyAutoSums } = require('../utils/autoSum');
 const { getFilterableFields, getQuestionFields } = require('../utils/formDataFilter');
+const { getApplicationExportFieldGroups } = require('../config/applicationExportFields');
 const { buildApplicationQueryFilter, buildApplicationSort } = require('../utils/applicationQueryFilter');
 const { validationResult } = require('express-validator');
 const RBACMiddleware = require('../middleware/rbacMiddleware');
@@ -53,6 +54,24 @@ const getApplicationFilterFields = async (req, res) => {
   } catch (error) {
     console.error('❌ Get application filter fields error:', error);
     res.status(500).json({ success: false, message: 'Failed to fetch filter fields', error: error.message });
+  }
+};
+
+// Columns the admin can pick for the Excel export; with ?scheme= also that
+// scheme's form answers, grouped by form page.
+const getApplicationExportFields = async (req, res) => {
+  try {
+    const { scheme } = req.query;
+    let schemeId = null;
+    if (scheme && mongoose.Types.ObjectId.isValid(scheme)) {
+      const schemeDoc = await Scheme.findOne({ _id: scheme, ...buildFranchiseReadFilter(req) }).select('_id');
+      if (schemeDoc) schemeId = scheme;
+    }
+    const data = await getApplicationExportFieldGroups(schemeId, buildFranchiseReadFilter(req));
+    res.json({ success: true, data });
+  } catch (error) {
+    console.error('❌ Get application export fields error:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch export fields', error: error.message });
   }
 };
 
@@ -3596,6 +3615,7 @@ const markFundDistributed = async (req, res) => {
 module.exports = {
   getApplications,
   getApplicationFilterFields,
+  getApplicationExportFields,
   getApplication,
   createApplication,
   updateApplication,

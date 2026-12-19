@@ -436,6 +436,8 @@ class ApiClient {
         const error = new Error(payload.message || `HTTP error! status: ${response.status}`);
         if (payload.code) (error as any).code = payload.code;
         if (payload.data) (error as any).data = payload.data;
+        // Per-field messages ({ name: '...', field_3: '...' }), e.g. the event registration form
+        if (payload.errors && typeof payload.errors === 'object') (error as any).errors = payload.errors;
         throw error;
       }
 
@@ -1282,6 +1284,19 @@ export interface ApplicationQuestionField {
   page: string;
 }
 
+// Column the admin can pick for the applications Excel export
+export interface ExportFieldOption {
+  key: string;
+  label: string;
+  default: boolean;
+}
+
+export interface ExportFieldGroup {
+  id: string;
+  label: string;
+  fields: ExportFieldOption[];
+}
+
 // One advanced question filter condition, sent as JSON in `formRules`
 export interface FormRule {
   key: string;
@@ -1482,6 +1497,34 @@ export const applications = {
   export: (params?: any) => extendedApiClient.request(buildExportUrl('/applications/export', params)),
   getFilterFields: (scheme: string) =>
     extendedApiClient.request<{ fields: ApplicationFilterField[]; questions?: ApplicationQuestionField[] }>(`/applications/filter-fields?scheme=${encodeURIComponent(scheme)}`),
+  /** Columns for the Excel export; with a scheme also its form answers (answerGroups). */
+  getExportFields: (scheme?: string) =>
+    extendedApiClient.request<{ groups: ExportFieldGroup[]; answerGroups: ExportFieldGroup[] }>(
+      `/applications/export-fields${scheme ? `?scheme=${encodeURIComponent(scheme)}` : ''}`
+    ),
+  /** Excel file of the applications matching `params`, with only the `fields` columns. */
+  exportExcel: async (params: Record<string, unknown>, fields: string[]): Promise<Blob> => {
+    const baseUrl = import.meta.env.VITE_API_URL || '/api/v1';
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
+    });
+    query.set('format', 'xlsx');
+    query.set('fields', fields.join(','));
+    const franchiseFilter = localStorage.getItem('crossFranchiseFilter');
+    if (franchiseFilter) query.set('franchiseFilter', franchiseFilter);
+    const headers: Record<string, string> = { Authorization: `Bearer ${localStorage.getItem('token')}` };
+    const slug = getFranchiseSlug();
+    if (slug) headers['X-Franchise-Slug'] = slug;
+    const response = await fetch(`${baseUrl}/applications/export?${query.toString()}`, { headers });
+    const type = response.headers.get('content-type') || '';
+    if (!response.ok || !type.includes('spreadsheetml')) {
+      let message = 'Could not export applications';
+      if (type.includes('json')) message = (await response.json().catch(() => null))?.message || message;
+      throw new Error(message);
+    }
+    return response.blob();
+  },
   downloadPdf: async (id: string): Promise<Blob> => {
     const baseUrl = import.meta.env.VITE_API_URL || '/api/v1';
     const token = localStorage.getItem('token');
@@ -2736,6 +2779,227 @@ export const sponsorCases = {
     // Named here: Content-Disposition is not readable cross-origin (not a CORS-exposed header).
     const day = new Date().toLocaleDateString('en-CA');
     return { blob: await response.blob(), filename: `sponsorships-${params.status || 'all'}-${day}.${format}` };
+  },
+};
+
+// ── Event registrations (replaces the Google Forms used for event sign-ups) ──
+// Keep in sync with api/src/controllers/eventRegistrationController.js
+
+export type RegistrationStatus = 'registered' | 'confirmed' | 'attended' | 'cancelled';
+/** open = taking registrations; upcoming = opens later; closed = switched off or past closing; full = no seats left */
+export type RegistrationFormState = 'open' | 'upcoming' | 'closed' | 'full';
+export type CollectEmail = 'hidden' | 'optional' | 'required';
+
+export interface RegistrationField {
+  id: number;
+  label: string;
+  type: string;
+  required: boolean;
+  enabled: boolean;
+  placeholder?: string;
+  helpText?: string;
+  options?: string[];
+  validation?: { min?: number; max?: number; minLength?: number; maxLength?: number };
+  conditionalLogic?: { field: number; operator: string; value: string; action?: 'show' | 'hide' };
+}
+
+export interface RegistrationPage {
+  id: number;
+  title: string;
+  description?: string;
+  fields: RegistrationField[];
+}
+
+export interface RegistrationEventRef {
+  _id: string;
+  title: string;
+  imageUrl?: string;
+  publishDate?: string;
+  status?: string;
+  category?: string;
+}
+
+export interface RegistrationFormSettings {
+  enabled: boolean;
+  title: string;
+  description: string;
+  opensAt?: string | null;
+  closesAt?: string | null;
+  capacity: number;
+  collectEmail: CollectEmail;
+  allowDuplicatePhone: boolean;
+  confirmationMessage: string;
+  showOnEventPage: boolean;
+  showOnHomePage: boolean;
+}
+
+export interface RegistrationCounts {
+  total: number;
+  registered: number;
+  confirmed: number;
+  attended: number;
+  cancelled: number;
+  today: number;
+  last: string | null;
+}
+
+export interface AdminRegistrationForm extends RegistrationFormSettings {
+  _id: string;
+  /** The event's own date and venue (set in News & Events) */
+  eventDate: string | null;
+  venue: string;
+  /** null when the event was deleted after the form was made */
+  event: RegistrationEventRef | null;
+  pages?: RegistrationPage[];
+  seatsTaken: number;
+  seatsLeft: number | null;
+  state: RegistrationFormState;
+  counts: RegistrationCounts;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RegistrationEventOption extends RegistrationEventRef {
+  formId: string | null;
+}
+
+export interface EventRegistrationEntry {
+  _id: string;
+  registrationNumber: number;
+  name: string;
+  phone: string;
+  email: string;
+  answers: Record<string, unknown>;
+  status: RegistrationStatus;
+  statusChangedAt?: string;
+  statusChangedBy?: { _id: string; name: string } | null;
+  adminNotes: string;
+  source: 'website' | 'admin';
+  createdAt: string;
+}
+
+export interface RegistrationListParams {
+  page?: number;
+  limit?: number;
+  status?: string;
+  source?: string;
+  q?: string;
+  from?: string;
+  to?: string;
+  sort?: string;
+  order?: 'asc' | 'desc';
+  /** JSON of FormRules */
+  formRules?: string;
+}
+
+export interface RegistrationListResult {
+  registrations: EventRegistrationEntry[];
+  pagination: { page: number; limit: number; total: number; pages: number };
+  counts: RegistrationCounts;
+  seatsLeft: number | null;
+}
+
+export interface PublicRegistrationForm {
+  _id: string;
+  eventId: string;
+  title: string;
+  description: string;
+  eventDate: string | null;
+  venue: string;
+  opensAt: string | null;
+  closesAt: string | null;
+  state: RegistrationFormState;
+  seatsLeft: number | null;
+  collectEmail: CollectEmail;
+  showOnEventPage: boolean;
+  /** Left out of the home page list */
+  pages?: RegistrationPage[];
+  event: { _id: string; title: string; imageUrl: string; publishDate: string | null };
+}
+
+export interface RegistrationInput {
+  name: string;
+  phone: string;
+  email?: string;
+  answers: Record<string, unknown>;
+  /** Honeypot, always empty for people */
+  website?: string;
+}
+
+export interface RegistrationResult {
+  registrationNumber: number;
+  name: string;
+  eventTitle: string;
+  confirmationMessage: string;
+}
+
+const registrationQuery = (params: object) => {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
+  });
+  return query.toString();
+};
+
+export const eventRegistrations = {
+  // Public website
+  publicList: () => apiClient.request<{ registrations: PublicRegistrationForm[] }>('/event-registrations/public'),
+  publicForm: (eventId: string) =>
+    apiClient.request<{ registration: PublicRegistrationForm | null }>(`/event-registrations/public/event/${encodeURIComponent(eventId)}`),
+  register: (eventId: string, data: RegistrationInput) =>
+    apiClient.request<RegistrationResult>(`/event-registrations/public/event/${encodeURIComponent(eventId)}/register`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  // Admin
+  events: () => apiClient.request<{ events: RegistrationEventOption[] }>('/event-registrations/events'),
+  forms: () => apiClient.request<{ forms: AdminRegistrationForm[] }>('/event-registrations/forms'),
+  createForm: (event: string, copyFrom?: string) =>
+    apiClient.request<{ form: AdminRegistrationForm }>('/event-registrations/forms', {
+      method: 'POST',
+      body: JSON.stringify({ event, ...(copyFrom && { copyFrom }) }),
+    }),
+  getForm: (id: string) =>
+    apiClient.request<{ form: AdminRegistrationForm; questions: ApplicationQuestionField[] }>(`/event-registrations/forms/${id}`),
+  updateForm: (id: string, data: Partial<RegistrationFormSettings> & { pages?: RegistrationPage[] }) =>
+    apiClient.request<{ form: AdminRegistrationForm; questions: ApplicationQuestionField[] }>(`/event-registrations/forms/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  deleteForm: (id: string) =>
+    apiClient.request<{ deletedRegistrations: number }>(`/event-registrations/forms/${id}`, { method: 'DELETE' }),
+  registrations: (id: string, params: RegistrationListParams) =>
+    apiClient.request<RegistrationListResult>(`/event-registrations/forms/${id}/registrations?${registrationQuery(params)}`),
+  bulkStatus: (id: string, ids: string[], status: RegistrationStatus) =>
+    apiClient.request<{ updated: number }>(`/event-registrations/forms/${id}/registrations/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ ids, status }),
+    }),
+  updateRegistration: (registrationId: string, data: { status?: RegistrationStatus; adminNotes?: string }) =>
+    apiClient.request<{ registration: EventRegistrationEntry }>(`/event-registrations/registrations/${registrationId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  deleteRegistration: (registrationId: string) =>
+    apiClient.request<null>(`/event-registrations/registrations/${registrationId}`, { method: 'DELETE' }),
+  /** The filtered list (all pages) as an Excel file. */
+  exportRegistrations: async (id: string, params: RegistrationListParams): Promise<Blob> => {
+    const baseUrl = import.meta.env.VITE_API_URL || '/api/v1';
+    const query = new URLSearchParams(registrationQuery({ ...params, page: undefined, limit: undefined }));
+    const franchiseFilter = localStorage.getItem('crossFranchiseFilter');
+    if (franchiseFilter) query.set('franchiseFilter', franchiseFilter);
+    const headers: Record<string, string> = { Authorization: `Bearer ${localStorage.getItem('token')}` };
+    const slug = getFranchiseSlug();
+    if (slug) headers['X-Franchise-Slug'] = slug;
+    const response = await fetch(`${baseUrl}/event-registrations/forms/${id}/registrations/export?${query.toString()}`, { headers });
+    const type = response.headers.get('content-type') || '';
+    if (!response.ok || !type.includes('spreadsheetml')) {
+      let message = 'Could not export registrations';
+      if (type.includes('json')) message = (await response.json().catch(() => null))?.message || message;
+      throw new Error(message);
+    }
+    return response.blob();
   },
 };
 

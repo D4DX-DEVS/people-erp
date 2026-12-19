@@ -173,11 +173,11 @@ function numberCondition(path, comparisons) {
  * Mongo condition for one rule against its question, or null when the rule
  * is incomplete or invalid (unknown operator, value not an option, ...).
  */
-function buildRuleCondition(question, rule) {
+function buildRuleCondition(question, rule, root = 'formData') {
   const { kind, options } = question;
   const { op } = rule;
   if (!OPS_BY_KIND[kind].includes(op)) return null;
-  const path = `formData.${question.key}`;
+  const path = `${root}.${question.key}`;
 
   if (op === 'empty') return { [path]: { $in: EMPTY_ANSWERS } };
   if (op === 'not_empty') return { [path]: { $nin: EMPTY_ANSWERS } };
@@ -236,14 +236,23 @@ function buildRuleCondition(question, rule) {
  */
 async function buildFormRulesFilter(schemeId, rawFormRules, franchiseFilter = {}) {
   if (!schemeId || !rawFormRules) return null;
+  return buildRulesCondition(await getQuestionFields(schemeId, franchiseFilter), rawFormRules);
+}
 
+/**
+ * The `formRules` JSON checked against the given questions only, as one
+ * condition on answers stored under `root` (applications: formData,
+ * event registrations: answers); null when no rule is usable.
+ */
+function buildRulesCondition(questionList, rawFormRules, root = 'formData') {
+  if (!rawFormRules) return null;
   const parsed = parseJsonParam(rawFormRules);
   const rules = Array.isArray(parsed?.rules) ? parsed.rules.slice(0, MAX_RULES) : [];
   if (rules.length === 0) return null;
 
-  const questions = new Map((await getQuestionFields(schemeId, franchiseFilter)).map(q => [q.key, q]));
+  const questions = new Map(questionList.map(q => [q.key, q]));
   const conditions = rules
-    .map(rule => (rule && questions.has(rule.key) ? buildRuleCondition(questions.get(rule.key), rule) : null))
+    .map(rule => (rule && questions.has(rule.key) ? buildRuleCondition(questions.get(rule.key), rule, root) : null))
     .filter(Boolean);
   if (conditions.length === 0) return null;
   if (conditions.length === 1) return conditions[0];
@@ -258,6 +267,9 @@ async function getAnswerColumns(schemeId, franchiseFilter = {}) {
   return questions.map(q => ({
     header: q.label,
     accessor: `formData.${q.key}`,
+    key: q.key,
+    kind: q.kind,
+    page: q.page,
     ...(q.kind === 'boolean' && { transform: (v) => (v === undefined || v === null || v === '' ? v : CHECKED_ANSWERS.includes(v)), type: 'boolean' }),
     ...(q.kind === 'multi' && { type: 'array' })
   }));
@@ -268,5 +280,6 @@ module.exports = {
   getQuestionFields,
   buildFormDataFilter,
   buildFormRulesFilter,
-  getAnswerColumns
+  getAnswerColumns,
+  buildRulesCondition
 };

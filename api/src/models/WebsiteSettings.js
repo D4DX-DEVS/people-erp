@@ -39,7 +39,7 @@ const navButtonSchema = new mongoose.Schema({
 // the list on every reload and the admin's order never sticks.
 const HOME_SECTION_KEYS = [
   'counters', 'about', 'projects', 'schemes', 'calculator', 'news', 'gallery',
-  'videos', 'blogs', 'media', 'donation', 'faq', 'associates', 'testimonials'
+  'videos', 'blogs', 'media', 'donation', 'faq', 'associates', 'testimonials', 'registrations'
 ];
 // Heading overrides are all optional: '' means "use the built-in copy/colour".
 // Colours are swatch names or hex (see erp/src/lib/siteColors.ts).

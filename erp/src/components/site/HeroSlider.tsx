@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import heroMontage from "@/assets/bnr1.png";
 import { HeroBannerSlider } from "@/components/site/HeroBannerSlider";
+import { localiseTarget } from "@/lib/siteNav";
 import { usePointerParallax } from "@/hooks/useParallax";
 import { heroTextCss, heroTextColor } from "@/lib/heroText";
 import type { HeroTextStyle } from "@/types/sitePage";
@@ -146,8 +147,9 @@ function IllustratedHero({ banners, hero }: HeroSliderProps) {
 
   const go = (dir: number) => setIndex((i) => (i + dir + count) % count);
 
-  const open = (link?: string) => {
-    if (!link) return;
+  const open = (saved?: string) => {
+    if (!saved) return;
+    const link = localiseTarget(saved);
     if (link.startsWith("http")) window.open(link, "_blank");
     else window.location.assign(link);
   };

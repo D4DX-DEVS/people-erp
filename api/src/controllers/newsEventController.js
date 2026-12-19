@@ -5,6 +5,23 @@ const { buildFranchiseReadFilter, buildFranchiseMatchStage, getWriteFranchiseId 
 
 const NEWS_CATEGORIES = NewsEvent.schema.path('category').enumValues;
 
+/**
+ * Event date and venue from a form post. Only events keep them, so any other
+ * category clears both. A field left out of the post keeps its saved value;
+ * { error } when the date cannot be read.
+ */
+function eventDetails(body, category) {
+  if (category !== 'event') return { eventDate: null, venue: '' };
+  const out = {};
+  if (body.eventDate !== undefined) {
+    const d = body.eventDate ? new Date(body.eventDate) : null;
+    if (d && isNaN(d.getTime())) return { error: 'Event date is not a valid date' };
+    out.eventDate = d;
+  }
+  if (body.venue !== undefined) out.venue = String(body.venue).trim();
+  return out;
+}
+
 class NewsEventController {
   /**
    * Get all news/events
@@ -130,6 +147,9 @@ class NewsEventController {
         return ResponseHelper.error(res, 'Image is required', 400);
       }
 
+      const { error: eventError, ...eventFields } = eventDetails(req.body, category || 'news');
+      if (eventError) return ResponseHelper.error(res, eventError, 400);
+
       // Upload image to Spaces
       const uploadResult = await uploadToSpaces(req.file, 'news-events', {
         optimizeImage: true,
@@ -144,6 +164,7 @@ class NewsEventController {
         status: status || 'published',
         featured: featured === 'true',
         publishDate: publishDate || Date.now(),
+        ...eventFields,
         imageUrl: uploadResult.fileUrl,
         imageKey: uploadResult.key,
         createdBy: userId,
@@ -174,6 +195,9 @@ class NewsEventController {
         return ResponseHelper.error(res, 'News/Event not found', 404);
       }
 
+      const { error: eventError, ...eventFields } = eventDetails(req.body, category || newsEvent.category);
+      if (eventError) return ResponseHelper.error(res, eventError, 400);
+
       // Update image if new file uploaded
       if (req.file) {
         // Delete old image
@@ -199,6 +223,7 @@ class NewsEventController {
       if (status) newsEvent.status = status;
       if (featured !== undefined) newsEvent.featured = featured === 'true';
       if (publishDate) newsEvent.publishDate = publishDate;
+      Object.assign(newsEvent, eventFields);
       
       newsEvent.updatedBy = userId;
       await newsEvent.save();

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, FileText, Loader2, Calculator } from "lucide-react";
-import { Link } from "react-router-dom";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SiteShell, PageHero, PageBody } from "@/components/site/SiteShell";
 import { SiteBreadcrumbs } from "@/components/site/SiteBreadcrumbs";
+import { BrochureGrid } from "@/components/site/BrochureGrid";
 import { website } from "@/lib/api";
 
 interface BrochureItem {
@@ -13,6 +13,7 @@ interface BrochureItem {
   fileUrl: string;
   fileName?: string;
   category?: string;
+  coverImageUrl?: string;
 }
 
 export default function DownloadsPage() {
@@ -45,14 +46,6 @@ export default function DownloadsPage() {
       <SiteBreadcrumbs items={[{ label: "Downloads" }]} />
 
       <PageBody>
-        <div className="mb-10 flex justify-center">
-          <Link to="/#calculator">
-            <Button variant="outline" className="rounded-full">
-              <Calculator className="mr-2 h-4 w-4" /> Go to Zakat Calculator
-            </Button>
-          </Link>
-        </div>
-
         {loading ? (
           <div className="flex h-64 items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -61,26 +54,7 @@ export default function DownloadsPage() {
           <p className="py-20 text-center text-muted-foreground">No downloads available yet.</p>
         ) : (
           <>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {items.map((br) => (
-                <a
-                  key={br._id}
-                  href={br.fileUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-4 rounded-2xl border border-border/60 bg-card p-5 transition-shadow hover:shadow-lg"
-                >
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <FileText className="h-6 w-6" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="truncate font-semibold">{br.title}</h3>
-                    {br.description && <p className="line-clamp-1 text-sm text-muted-foreground">{br.description}</p>}
-                  </div>
-                  <Download className="h-5 w-5 shrink-0 text-muted-foreground" />
-                </a>
-              ))}
-            </div>
+            <BrochureGrid items={items} className="md:grid-cols-2 lg:grid-cols-3" />
 
             {pagination && pagination.pages > 1 && (
               <div className="mt-10 flex items-center justify-center gap-4">

@@ -56,7 +56,7 @@ exports.getHome = async (req, res) => {
         .select('title description videoUrl thumbnailUrl category featured').lean(),
       Partner.find({ status: 'active', ...scope }).sort({ order: 1, createdAt: -1 }).select('name logoUrl link').lean(),
       Brochure.find({ status: 'active', ...scope }).sort({ createdAt: -1 }).limit(8)
-        .select('title description fileUrl fileName category').lean(),
+        .select('title description fileUrl fileName category coverImageUrl').lean(),
       FAQ.find({ status: 'active', ...scope }).sort({ order: 1, createdAt: -1 }).select('question answer category').lean(),
       MediaCoverage.find({ status: 'active', ...scope }).sort({ createdAt: -1 }).limit(8)
         .select('title source link imageUrl publishDate').lean(),

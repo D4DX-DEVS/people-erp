@@ -233,6 +233,7 @@ app.use('/api/project-pages', projectPageRoutes);
 app.use('/api/scheme-pages', schemePageRoutes);
 app.use('/api/donate-page', require('./routes/donatePageRoutes'));
 app.use('/api/sponsor-cases', require('./routes/sponsorCaseRoutes'));
+app.use('/api/event-registrations', require('./routes/eventRegistrationRoutes'));
 
 // Application Configuration Routes
 app.use('/api/config', applicationConfigRoutes);

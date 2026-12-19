@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ShortlistModal } from "@/components/modals/ShortlistModal";
 import { ReportsModal } from "@/components/modals/ReportsModal";
-import { Eye, CheckCircle, XCircle, Clock, CalendarIcon, FileText, Loader2, UserCheck, Grid, List, Filter, AlertTriangle } from "lucide-react";
+import { Eye, CheckCircle, XCircle, Clock, CalendarIcon, FileText, Loader2, UserCheck, Grid, List, Filter, AlertTriangle, FileSpreadsheet } from "lucide-react";
 import { useRBAC } from "@/hooks/useRBAC";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ApplicationViewModal } from "@/components/modals/ApplicationViewModal";
 import { ApplicationDetailModal } from "@/components/modals/ApplicationDetailModal";
 import { TransferApplicationButton } from "@/components/applications/TransferApplicationButton";
+import { ApplicationExportDialog } from "@/components/applications/ApplicationExportDialog";
 import { GenericFilters } from "@/components/filters/GenericFilters";
 import { FormQuestionFilters } from "@/components/filters/FormQuestionFilters";
 import { ApplicationScoreFilter } from "@/components/filters/ApplicationScoreFilter";
@@ -104,6 +105,7 @@ export default function AllApplications() {
   const [pagination, setPagination] = useState({ current: 1, pages: 1, total: 0, limit: 10 });
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('table');
   const [showFilters, setShowFilters] = useState(false);
+  const [showExcelExport, setShowExcelExport] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0); // Force refresh trigger
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -274,6 +276,13 @@ export default function AllApplications() {
 
   return (
     <div className="space-y-6">
+      <ApplicationExportDialog
+        open={showExcelExport}
+        onOpenChange={setShowExcelExport}
+        filterParams={filterHook.getExportParams()}
+        schemeId={filterHook.filters.schemeFilter !== "all" ? filterHook.filters.schemeFilter : null}
+        filteredTotal={pagination.total}
+      />
       <ApplicationViewModal open={showViewModal} onOpenChange={setShowViewModal} application={selectedApp} mode={modalMode} onApprove={handleApprove} onReject={handleReject} canApprove={!!canReviewApplications} />
       
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -282,6 +291,10 @@ export default function AllApplications() {
           <p className="text-muted-foreground mt-1">View and manage all scheme applications</p>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => setShowExcelExport(true)}>
+            <FileSpreadsheet className="mr-2 h-4 w-4" />
+            Export Excel
+          </Button>
           <ExportButton
             onExportCSV={() => exportCSV()}
             onExportPDF={() => exportPDF()}

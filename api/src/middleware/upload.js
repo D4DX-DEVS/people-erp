@@ -186,6 +186,32 @@ const uploadSingleMemory = (fieldName = 'file') => {
   };
 };
 
+// Several named file fields to memory (for S3/Spaces), e.g. a PDF + its cover
+const uploadFieldsMemory = (fields) => {
+  return (req, res, next) => {
+    uploadMemory.fields(fields)(req, res, (err) => {
+      if (err instanceof multer.MulterError) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          return res.status(400).json({
+            success: false,
+            message: `File size exceeds the limit of ${maxFileSize} bytes`
+          });
+        }
+        return res.status(400).json({
+          success: false,
+          message: `Upload error: ${err.message}`
+        });
+      } else if (err) {
+        return res.status(400).json({
+          success: false,
+          message: err.message
+        });
+      }
+      next();
+    });
+  };
+};
+
 // ── Branding images ──────────────────────────────────────────────────────────
 // Logos and favicons need SVG and WebP, which ALLOWED_FILE_TYPES deliberately
 // omits — that list is document-oriented and shared by every other upload
@@ -237,6 +263,7 @@ module.exports = {
   uploadFields,
   uploadMemory,
   uploadSingleMemory,
+  uploadFieldsMemory,
   uploadBrandingImage,
   BRANDING_IMAGE_MIMES,
   uploadMultipleMemory: (fieldName = 'files', maxCount = 50) => {

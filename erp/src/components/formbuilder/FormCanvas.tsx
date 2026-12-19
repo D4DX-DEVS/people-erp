@@ -51,9 +51,14 @@ interface FormCanvasProps {
   onAddField: (pageId: number, field: Field) => void;
   /** Admin-report forms: hide the field types only scheme forms support */
   hideSchemeOnlyTypes?: boolean;
+  /**
+   * Public forms (event registrations): these types are not offered, and the
+   * scheme-only field extras (scoring, profile auto-fill, list filter) are hidden.
+   */
+  hiddenTypes?: string[];
 }
 
-export function FormCanvas({ pages, onUpdatePages, onAddField, hideSchemeOnlyTypes = false }: FormCanvasProps) {
+export function FormCanvas({ pages, onUpdatePages, onAddField, hideSchemeOnlyTypes = false, hiddenTypes }: FormCanvasProps) {
   const [activePage, setActivePage] = useState(0);
   const [dragStartIdx, setDragStartIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
@@ -257,7 +262,7 @@ export function FormCanvas({ pages, onUpdatePages, onAddField, hideSchemeOnlyTyp
                 {page.fields.length === 0 ? (
                   <div className="text-center py-8">
                     <p className="text-muted-foreground mb-4">No fields added yet</p>
-                    <AddFieldPopover onAddField={(type) => addFieldAtPosition(page.id, type)} hideSchemeOnlyTypes={hideSchemeOnlyTypes} />
+                    <AddFieldPopover onAddField={(type) => addFieldAtPosition(page.id, type)} hideSchemeOnlyTypes={hideSchemeOnlyTypes} hiddenTypes={hiddenTypes} />
                   </div>
                 ) : (
                   <>
@@ -266,6 +271,7 @@ export function FormCanvas({ pages, onUpdatePages, onAddField, hideSchemeOnlyTyp
                         <FieldEditor
                           field={field}
                           hideSchemeOnlyTypes={hideSchemeOnlyTypes}
+                          hiddenTypes={hiddenTypes}
                           summableFields={summableFields}
                           onUpdate={(f) => updateField(page.id, f)}
                           onDelete={(id) => deleteField(page.id, id)}
@@ -273,7 +279,7 @@ export function FormCanvas({ pages, onUpdatePages, onAddField, hideSchemeOnlyTyp
                           onMoveDown={fieldIdx < page.fields.length - 1 ? () => moveField(page.id, field.id, 'down') : undefined}
                           availableFields={pages.flatMap(p => p.fields).filter(f => f.id !== field.id)}
                         />
-                        <AddFieldPopover onAddField={(type) => addFieldAtPosition(page.id, type, field.id)} hideSchemeOnlyTypes={hideSchemeOnlyTypes} />
+                        <AddFieldPopover onAddField={(type) => addFieldAtPosition(page.id, type, field.id)} hideSchemeOnlyTypes={hideSchemeOnlyTypes} hiddenTypes={hiddenTypes} />
                       </div>
                     ))}
                   </>

@@ -67,6 +67,8 @@ interface FormQuestionFiltersProps {
   value: FormRules;
   onApply: (rules: FormRules) => void;
   className?: string;
+  /** Shown when no condition is added yet (defaults to the scheme wording) */
+  emptyHint?: string;
 }
 
 /**
@@ -74,7 +76,7 @@ interface FormQuestionFiltersProps {
  * question, an operator suited to its type and a value. Edits stay a draft
  * until applied, so typing does not refetch the list on every keystroke.
  */
-export function FormQuestionFilters({ questions, value, onApply, className }: FormQuestionFiltersProps) {
+export function FormQuestionFilters({ questions, value, onApply, className, emptyHint }: FormQuestionFiltersProps) {
   const [match, setMatch] = useState<FormRules["match"]>(value.match);
   const [draft, setDraft] = useState<DraftRule[]>(() => toDraft(value.rules));
 
@@ -136,7 +138,7 @@ export function FormQuestionFilters({ questions, value, onApply, className }: Fo
 
       {draft.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          Filter applicants by their answers to this scheme's form, e.g. a Yes/No question answered "Yes".
+          {emptyHint ?? `Filter applicants by their answers to this scheme's form, e.g. a Yes/No question answered "Yes".`}
         </p>
       )}
 
