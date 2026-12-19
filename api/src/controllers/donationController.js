@@ -215,7 +215,7 @@ class DonationController {
       }
 
       const donation = await Donation.findOne({ _id: id, ...buildFranchiseReadFilter(req) })
-        .populate('donor', 'name email phone type category address')
+        .populate('donor', 'name email phone type category address taxDetails donationStats')
         .populate('project', 'name code description')
         .populate('scheme', 'name code description')
         .populate('createdBy', 'name email')
@@ -225,10 +225,51 @@ class DonationController {
         return ResponseHelper.error(res, 'Donation not found', 404);
       }
 
-      return ResponseHelper.success(res, { donation });
+      // Online gifts: the payer's full checkout details (PAN, gateway ids)
+      const { gatewayDetailsForDonation } = require('./easebuzzController');
+      const gateway = await gatewayDetailsForDonation(donation);
+
+      return ResponseHelper.success(res, { donation, gateway });
     } catch (error) {
       console.error('❌ Get Donation Error:', error);
       return ResponseHelper.error(res, 'Failed to fetch donation', 500);
+    }
+  }
+
+  /**
+   * PDF receipt of a completed donation, so an admin can print / re-send a
+   * receipt the donor did not download at checkout.
+   * GET /api/donations/:id/receipt
+   */
+  async getDonationReceipt(req, res) {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return ResponseHelper.error(res, 'Invalid donation ID', 400);
+      }
+
+      const donation = await Donation.findOne({ _id: id, ...buildFranchiseReadFilter(req) })
+        .populate('donor', 'name email phone taxDetails');
+      if (!donation) {
+        return ResponseHelper.error(res, 'Donation not found', 404);
+      }
+      if (donation.status !== 'completed') {
+        return ResponseHelper.error(res, 'A receipt is only available for completed donations', 400);
+      }
+
+      const { buildDonationReceipt } = require('./easebuzzController');
+      const result = await buildDonationReceipt(donation);
+      if (!result) {
+        return ResponseHelper.error(res, 'Receipt not available', 404);
+      }
+
+      const disposition = req.query.download === 'true' ? 'attachment' : 'inline';
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `${disposition}; filename="donation-receipt-${result.receiptNumber}.pdf"`);
+      return res.send(result.pdf);
+    } catch (error) {
+      console.error('❌ Donation receipt error:', error);
+      return ResponseHelper.error(res, 'Failed to generate the receipt', 500);
     }
   }
 

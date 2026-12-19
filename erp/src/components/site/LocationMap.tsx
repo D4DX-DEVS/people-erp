@@ -35,6 +35,10 @@ export interface LocationMapProps {
   onPreviewMove?: (lat: number, lng: number) => void;
   /** Admin: OpenStreetMap streets under the boundaries, for precise placement. */
   streetLayer?: boolean;
+  /** Public: per point (same index as `points`), the URL of its location page, if any. */
+  detailLinks?: Array<string | null>;
+  /** Called instead of a full page load when a popup's "View page" link is clicked. */
+  onOpenDetail?: (href: string) => void;
   className?: string;
 }
 
@@ -58,7 +62,7 @@ interface LabelEntry {
   charW: number;
 }
 
-function popupContent(p: ProjectLocationPoint): HTMLElement {
+function popupContent(p: ProjectLocationPoint, href?: string | null, onOpen?: (href: string) => void): HTMLElement {
   const root = document.createElement("div");
   const line = (cls: string, text: string) => {
     const el = document.createElement("div");
@@ -70,6 +74,18 @@ function popupContent(p: ProjectLocationPoint): HTMLElement {
   const area = [p.district && `${p.district} district`, p.state].filter(Boolean).join(", ");
   if (area) line("lm-popup__area", area);
   if (p.description) line("lm-popup__text", p.description);
+  if (href) {
+    const link = document.createElement("a");
+    link.className = "lm-popup__link";
+    link.href = href;
+    link.textContent = "View photos & news →";
+    link.addEventListener("click", (e) => {
+      if (!onOpen || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      onOpen(href);
+    });
+    root.appendChild(link);
+  }
   return root;
 }
 
@@ -85,7 +101,7 @@ const pinIcon = (n: number, active: boolean) =>
 
 export default function LocationMap({
   region, points, accent, activeIndex = null, onSelect, editable = false,
-  onMapClick, onPointMove, preview, onPreviewMove, streetLayer = false, className,
+  onMapClick, onPointMove, preview, onPreviewMove, streetLayer = false, detailLinks, onOpenDetail, className,
 }: LocationMapProps) {
   const { data, isLoading, isError } = useBoundaries(region);
   const elRef = useRef<HTMLDivElement>(null);
@@ -105,8 +121,8 @@ export default function LocationMap({
   const [engaged, setEngaged] = useState(editable);
 
   // Latest callbacks, read from the long-lived Leaflet handlers.
-  const cb = useRef({ onSelect, onMapClick, onPointMove, onPreviewMove, editable });
-  cb.current = { onSelect, onMapClick, onPointMove, onPreviewMove, editable };
+  const cb = useRef({ onSelect, onMapClick, onPointMove, onPreviewMove, onOpenDetail, editable });
+  cb.current = { onSelect, onMapClick, onPointMove, onPreviewMove, onOpenDetail, editable };
 
   // ---- map instance -------------------------------------------------------
   useEffect(() => {
@@ -332,7 +348,7 @@ export default function LocationMap({
   }, [streetLayer, region]);
 
   // ---- pins -----------------------------------------------------------------
-  const pointsKey = regionPoints.map(({ p, i }) => `${i}:${p.lat},${p.lng}:${p.name}:${p.description || ""}:${p.district || ""}:${p.state || ""}`).join("|");
+  const pointsKey = regionPoints.map(({ p, i }) => `${i}:${p.lat},${p.lng}:${p.name}:${p.description || ""}:${p.district || ""}:${p.state || ""}:${detailLinks?.[i] || ""}`).join("|");
   useEffect(() => {
     const group = markerLayer.current;
     if (!group) return;
@@ -349,7 +365,7 @@ export default function LocationMap({
         zIndexOffset: i === activeIndex ? 1000 : 0,
       })
         .bindTooltip(p.name, { direction: "top", className: "lm-tip" })
-        .bindPopup(popupContent(p), { maxWidth: 260, autoPanPadding: [24, 24] })
+        .bindPopup(popupContent(p, detailLinks?.[i], (href) => cb.current.onOpenDetail?.(href)), { maxWidth: 260, autoPanPadding: [24, 24] })
         .on("click", () => cb.current.onSelect?.(i))
         .on("popupclose", () => !rebuilding.current && cb.current.onSelect?.(null))
         .on("dragend", (e) => {

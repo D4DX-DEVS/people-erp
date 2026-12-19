@@ -1334,6 +1334,23 @@ export const applications = {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
+  getUndoInfo: (id: string) =>
+    extendedApiClient.request(`/applications/${id}/undo`, { method: 'GET' }),
+  undo: (id: string, data: { reason: string; mode: 'revert' | 'reject' }) =>
+    extendedApiClient.request(`/applications/${id}/undo`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  hold: (id: string, data: { reason: string }) =>
+    extendedApiClient.request(`/applications/${id}/hold`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  releaseHold: (id: string, data: { notes?: string }) =>
+    extendedApiClient.request(`/applications/${id}/release-hold`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
   addStageComment: (id: string, stageId: string, data: { comment: string; role?: string }) =>
     extendedApiClient.request(`/applications/${id}/stages/${stageId}/comment`, {
       method: 'PATCH',
@@ -1635,6 +1652,26 @@ export const donations = {
     return extendedApiClient.request(`/donations/donor/${donorId}${queryString ? `?${queryString}` : ''}`);
   },
   export: (params?: any) => extendedApiClient.request(buildExportUrl('/donations/export', params)),
+  /** PDF receipt of a completed donation (admin re-issue / print). */
+  getReceiptPdf: async (id: string): Promise<Blob> => {
+    const baseUrl = import.meta.env.VITE_API_URL || '/api/v1';
+    const token = localStorage.getItem('token');
+    const headers: Record<string, string> = { 'Authorization': `Bearer ${token}` };
+    const slug = getFranchiseSlug();
+    if (slug) headers['X-Franchise-Slug'] = slug;
+    const franchiseFilter = localStorage.getItem('crossFranchiseFilter');
+    const query = franchiseFilter ? `?franchiseFilter=${encodeURIComponent(franchiseFilter)}` : '';
+    const response = await fetch(`${baseUrl}/donations/${id}/receipt${query}`, { method: 'GET', headers });
+    if (!response.ok) {
+      let message = 'Failed to load the receipt';
+      try { message = (await response.json())?.message || message; } catch { /* not JSON */ }
+      throw new Error(message);
+    }
+    if (!(response.headers.get('content-type') || '').includes('application/pdf')) {
+      throw new Error('Server did not return a PDF');
+    }
+    return response.blob();
+  },
 };
 
 // Backward-compatible alias (deprecated — use `donations` instead)
@@ -2409,6 +2446,8 @@ export const sitePages = {
 export const projectPages = {
   // Public
   getPublicBySlug: (slug: string) => apiClient.request(`/project-pages/public/${slug}`),
+  getPublicLocation: (slug: string, locationSlug: string) =>
+    apiClient.request(`/project-pages/public/${encodeURIComponent(slug)}/locations/${encodeURIComponent(locationSlug)}`),
   // Admin
   getAll: () => apiClient.request('/project-pages'),
   /** Set the order projects appear in on the public site; `order` is every project id, first to last. */

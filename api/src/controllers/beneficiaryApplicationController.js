@@ -842,7 +842,7 @@ class BeneficiaryApplicationController {
       const skip = (parseInt(page) - 1) * parseInt(limit);
 
       const applications = await Application.find(query)
-        .select('-formData')
+        .select('-formData -workflowHistory -holdHistory -hold')
         .populate('scheme', 'name category')
         .populate('district', 'name')
         .populate('area', 'name')
@@ -915,7 +915,8 @@ class BeneficiaryApplicationController {
         ...buildFranchiseReadFilter(req)
       })
         // The requested amount is for the office only — applicants never see it
-        .select('-requestedAmount')
+        // Undo snapshots and hold notes are internal office records too
+        .select('-requestedAmount -workflowHistory -holdHistory -hold')
         .populate('scheme', 'name description category eligibility')
         .populate('reviewedBy', 'name role')
         .populate('approvedBy', 'name role');
@@ -1132,7 +1133,7 @@ class BeneficiaryApplicationController {
         renewalStatus: { $in: ['due_for_renewal', 'active'] },
         expiryDate: { $ne: null }
       })
-        .select('-formData')
+        .select('-formData -workflowHistory -holdHistory -hold')
         .populate('scheme', 'name code category renewalSettings')
         .populate('project', 'name')
         .sort({ expiryDate: 1 });

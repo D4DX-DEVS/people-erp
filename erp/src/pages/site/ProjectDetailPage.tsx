@@ -154,7 +154,7 @@ export default function ProjectDetailPage() {
         {overviewSections(data).map((s) => (
           <SectionBlock key={`overview-${s.order}`} section={s} />
         ))}
-        <ProjectLocations map={page.locationMap} accentColor={page.overview?.accentColor} />
+        <ProjectLocations map={page.locationMap} accentColor={page.overview?.accentColor} projectSlug={page.slug || slug} />
         <PageSections sections={page.sections} />
         {extraSections(data).map((s) => (
           <SectionBlock key={`extra-${s.order}`} section={s} />

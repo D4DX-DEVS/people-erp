@@ -1,6 +1,35 @@
 const { Project, Scheme, Application, Payment, User, Beneficiary, RecurringPayment } = require('../models');
 const ResponseHelper = require('../utils/responseHelper');
 const { buildFranchiseReadFilter, buildFranchiseMatchStage, getWriteFranchiseId } = require('../utils/franchiseFilterHelper');
+const { getUserRegionalFilter } = require('./applicationController');
+const { isCoordinatorRole } = require('../utils/coordinatorScope');
+
+// Matches no document — used to fail closed when a scoped admin has no
+// resolvable scope, so they never fall back to franchise-wide totals.
+const MATCH_NOTHING = { _id: { $exists: false } };
+
+/**
+ * Scope for the dashboard figures. Only a super admin sees the complete
+ * franchise totals; every other admin sees the slice they actually work on —
+ * the same slice the Applications list gives them:
+ *   - state_admin            → whole franchise (their scope is the state)
+ *   - district/area/unit     → applications & beneficiaries in their region(s)
+ *   - scheme/project coord.  → applications of their assigned schemes/projects
+ * Returns { unrestricted, appFilter, role }.
+ */
+function buildDashboardScope(req) {
+  const role = req.userFranchise?.role || req.userRole || req.user.role;
+  const adminScope = req.userFranchise?.adminScope || req.user.adminScope;
+  if (req.user.isSuperAdmin || role === 'super_admin' || role === 'state_admin') {
+    return { unrestricted: true, appFilter: {}, role };
+  }
+  const scopeFilter = getUserRegionalFilter({ role, adminScope });
+  return {
+    unrestricted: false,
+    appFilter: Object.keys(scopeFilter).length > 0 ? scopeFilter : MATCH_NOTHING,
+    role
+  };
+}
 
 class DashboardController {
   /**
@@ -10,35 +39,71 @@ class DashboardController {
   async getOverview(req, res) {
     try {
       const user = req.user;
-      const effectiveScope = req.userFranchise?.adminScope || req.user.adminScope;
-      const effectiveRole = req.userFranchise?.role || req.userRole || req.user.role;
+      const franchiseFilter = buildFranchiseReadFilter(req);
+      const scope = buildDashboardScope(req);
 
-      // Build location-based filter scoped to the admin's assigned region
-      let locationFilter = {};
-      if (effectiveRole === 'unit_admin' && effectiveScope?.unit) {
-        locationFilter = { unit: effectiveScope.unit };
-      } else if ((effectiveRole === 'area_admin' || effectiveRole === 'area_president') && effectiveScope?.area) {
-        locationFilter = { area: effectiveScope.area };
-      } else if (effectiveRole === 'district_admin' && effectiveScope?.district) {
-        locationFilter = { district: effectiveScope.district };
+      // Applications visible to this admin (region or assignment scoped)
+      const locationFilter = { ...scope.appFilter, ...franchiseFilter };
+
+      let totalProjects;
+      let totalSchemes;
+      let totalBeneficiaries;
+      let beneficiaryFilter;
+
+      if (scope.unrestricted) {
+        beneficiaryFilter = { ...franchiseFilter };
+        [totalProjects, totalSchemes, totalBeneficiaries] = await Promise.all([
+          Project.countDocuments(franchiseFilter),
+          Scheme.countDocuments(franchiseFilter),
+          Beneficiary.countDocuments(beneficiaryFilter)
+        ]);
+      } else {
+        const adminScope = req.userFranchise?.adminScope || req.user.adminScope || {};
+        const [appProjectIds, appSchemeIds, appBeneficiaryIds] = await Promise.all([
+          Application.distinct('project', locationFilter),
+          Application.distinct('scheme', locationFilter),
+          isCoordinatorRole(scope.role) ? Application.distinct('beneficiary', locationFilter) : Promise.resolve(null)
+        ]);
+
+        const idSet = (list) => new Set((list || []).filter(Boolean).map(id => id.toString()));
+        const projectIds = idSet(appProjectIds);
+        const schemeIds = idSet(appSchemeIds);
+
+        if (scope.role === 'project_coordinator') {
+          (adminScope.projects || []).forEach(id => id && projectIds.add(id.toString()));
+          const assignedSchemes = await Scheme.distinct('_id', { ...franchiseFilter, project: { $in: [...projectIds] } });
+          assignedSchemes.forEach(id => schemeIds.add(id.toString()));
+        } else if (scope.role === 'scheme_coordinator') {
+          (adminScope.schemes || []).forEach(id => id && schemeIds.add(id.toString()));
+          const schemeProjects = await Scheme.distinct('project', { ...franchiseFilter, _id: { $in: [...schemeIds] } });
+          schemeProjects.filter(Boolean).forEach(id => projectIds.add(id.toString()));
+        } else {
+          // Regional admins: also count projects explicitly targeting their region(s)
+          const regionIds = [
+            ...(adminScope.regions || []),
+            adminScope.district, adminScope.area, adminScope.unit
+          ].filter(Boolean).map(id => (id._id || id).toString());
+          if (regionIds.length > 0) {
+            const targeted = await Project.distinct('_id', { ...franchiseFilter, targetRegions: { $in: regionIds } });
+            targeted.forEach(id => projectIds.add(id.toString()));
+          }
+        }
+
+        // Coordinators: beneficiaries who applied to their schemes/projects.
+        // Regional admins: beneficiaries living in their region(s).
+        beneficiaryFilter = appBeneficiaryIds
+          ? { ...franchiseFilter, _id: { $in: appBeneficiaryIds.filter(Boolean) } }
+          : { ...scope.appFilter, ...franchiseFilter };
+
+        [totalProjects, totalSchemes, totalBeneficiaries] = await Promise.all([
+          Project.countDocuments({ ...franchiseFilter, _id: { $in: [...projectIds] } }),
+          Scheme.countDocuments({ ...franchiseFilter, _id: { $in: [...schemeIds] } }),
+          Beneficiary.countDocuments(beneficiaryFilter)
+        ]);
       }
-      // super_admin and state_admin can see all data (no filter)
 
-      // Franchise scope
-      Object.assign(locationFilter, buildFranchiseReadFilter(req));
-      
-      // Get counts for main entities with location filter
-      const [
-        totalProjects,
-        totalSchemes,
-        totalApplications,
-        totalBeneficiaries,
-        totalUsers
-      ] = await Promise.all([
-        Project.countDocuments(buildFranchiseReadFilter(req)),
-        Scheme.countDocuments(buildFranchiseReadFilter(req)),
+      const [totalApplications, totalUsers] = await Promise.all([
         Application.countDocuments(locationFilter),
-        Beneficiary.countDocuments(locationFilter),
         User.countDocuments()
       ]);
 
@@ -119,9 +184,9 @@ class DashboardController {
         recentBeneficiaries
       ] = await Promise.all([
         Application.countDocuments({ ...locationFilter, createdAt: { $gte: thirtyDaysAgo } }),
-        Payment.countDocuments({ createdAt: { $gte: thirtyDaysAgo } }),
-        RecurringPayment.countDocuments({ createdAt: { $gte: thirtyDaysAgo } }),
-        Beneficiary.countDocuments({ ...locationFilter, createdAt: { $gte: thirtyDaysAgo } })
+        Payment.countDocuments({ ...franchiseFilter, createdAt: { $gte: thirtyDaysAgo } }),
+        RecurringPayment.countDocuments({ ...franchiseFilter, createdAt: { $gte: thirtyDaysAgo } }),
+        Beneficiary.countDocuments({ ...beneficiaryFilter, createdAt: { $gte: thirtyDaysAgo } })
       ]);
 
       const budget = budgetStats[0] || { totalBudget: 0, totalSpent: 0 };
@@ -207,22 +272,8 @@ class DashboardController {
   async getRecentApplications(req, res) {
     try {
       const { limit = 10 } = req.query;
-      const effectiveScope = req.userFranchise?.adminScope || req.user.adminScope;
-      const effectiveRole = req.userFranchise?.role || req.userRole || req.user.role;
-
-      // Build location-based filter scoped to the admin's assigned region
-      let locationFilter = {};
-      if (effectiveRole === 'unit_admin' && effectiveScope?.unit) {
-        locationFilter = { unit: effectiveScope.unit };
-      } else if ((effectiveRole === 'area_admin' || effectiveRole === 'area_president') && effectiveScope?.area) {
-        locationFilter = { area: effectiveScope.area };
-      } else if (effectiveRole === 'district_admin' && effectiveScope?.district) {
-        locationFilter = { district: effectiveScope.district };
-      }
-      // super_admin and state_admin can see all data (no filter)
-
-      // Franchise scope
-      Object.assign(locationFilter, buildFranchiseReadFilter(req));
+      // Same scope as the overview cards / Applications list
+      const locationFilter = { ...buildDashboardScope(req).appFilter, ...buildFranchiseReadFilter(req) };
 
       // Exclude draft applications (not yet submitted)
       locationFilter.status = { $ne: 'draft' };

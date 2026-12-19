@@ -18,8 +18,28 @@ export interface ApplicationFilterState {
   fromDate?: Date;
   toDate?: Date;
   quickDateFilter: QuickDateRange;
+  /** Eligibility-score range (percent) and list ordering */
+  scoreFilter: ApplicationScoreFilter;
   currentPage: number;
 }
+
+export type ApplicationSortBy = "newest" | "oldest" | "score_desc" | "score_asc";
+
+export interface ApplicationScoreFilter {
+  /** Minimum eligibility score in percent ("" = no bound) */
+  minScore: string;
+  /** Maximum eligibility score in percent ("" = no bound) */
+  maxScore: string;
+  sortBy: ApplicationSortBy;
+}
+
+export const DEFAULT_SCORE_FILTER: ApplicationScoreFilter = { minScore: "", maxScore: "", sortBy: "newest" };
+
+const addScoreParams = (params: any, scoreFilter: ApplicationScoreFilter) => {
+  if (scoreFilter.minScore !== "") params.minScore = scoreFilter.minScore;
+  if (scoreFilter.maxScore !== "") params.maxScore = scoreFilter.maxScore;
+  if (scoreFilter.sortBy !== "newest") params.sortBy = scoreFilter.sortBy;
+};
 
 export interface DropdownData {
   projectsList: any[];
@@ -55,6 +75,7 @@ export function useApplicationFilters(defaultStatus?: string) {
   const [fromDate, setFromDate] = useState<Date | undefined>();
   const [toDate, setToDate] = useState<Date | undefined>();
   const [quickDateFilter, setQuickDateFilter] = useState<QuickDateRange>(null);
+  const [scoreFilter, setScoreFilterState] = useState<ApplicationScoreFilter>(DEFAULT_SCORE_FILTER);
   const [currentPage, setCurrentPage] = useState(1);
 
   // Dropdown data
@@ -234,8 +255,14 @@ export function useApplicationFilters(defaultStatus?: string) {
     setFromDate(undefined);
     setToDate(undefined);
     setQuickDateFilter(null);
+    setScoreFilterState(DEFAULT_SCORE_FILTER);
     setCurrentPage(1);
   }, [defaultStatus]);
+
+  const setScoreFilter = useCallback((next: ApplicationScoreFilter) => {
+    setScoreFilterState(next);
+    setCurrentPage(1);
+  }, []);
 
   // Get API params for filtering
   const getApiParams = useCallback((page?: number, limit: number = 10) => {
@@ -261,6 +288,7 @@ export function useApplicationFilters(defaultStatus?: string) {
     if (fromDate) params.startDate = fromDate.toISOString();
     if (toDate) params.endDate = endOfDay(toDate).toISOString();
     if (quickDateFilter) params.quickDateFilter = quickDateFilter;
+    addScoreParams(params, scoreFilter);
 
     // Debug log to verify filters are being sent
     console.log('🔍 API Params:', {
@@ -296,7 +324,8 @@ export function useApplicationFilters(defaultStatus?: string) {
     buildFormRulesParam,
     fromDate,
     toDate,
-    quickDateFilter
+    quickDateFilter,
+    scoreFilter
   ]);
 
   // Get export params (same as API params but without pagination)
@@ -320,6 +349,7 @@ export function useApplicationFilters(defaultStatus?: string) {
     if (fromDate) params.startDate = fromDate.toISOString();
     if (toDate) params.endDate = endOfDay(toDate).toISOString();
     if (quickDateFilter) params.quickDateFilter = quickDateFilter;
+    addScoreParams(params, scoreFilter);
 
     return params;
   }, [
@@ -335,7 +365,8 @@ export function useApplicationFilters(defaultStatus?: string) {
     buildFormRulesParam,
     fromDate,
     toDate,
-    quickDateFilter
+    quickDateFilter,
+    scoreFilter
   ]);
 
   // Dropdown options
@@ -380,6 +411,7 @@ export function useApplicationFilters(defaultStatus?: string) {
       fromDate,
       toDate,
       quickDateFilter,
+      scoreFilter,
       currentPage,
     },
     
@@ -397,6 +429,7 @@ export function useApplicationFilters(defaultStatus?: string) {
     setFromDate: handleFromDateChange,
     setToDate: handleToDateChange,
     setQuickDateFilter: handleQuickDateFilterChange,
+    setScoreFilter,
     setCurrentPage,
     
     // Dropdown data

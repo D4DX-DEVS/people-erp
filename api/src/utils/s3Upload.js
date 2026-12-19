@@ -23,6 +23,36 @@ const s3 = new AWS.S3({
 
 const bucketName = bucketNameValue;
 
+// Host part of the endpoint, without protocol or trailing slash
+// (e.g. "blr1.digitaloceanspaces.com").
+const endpointHost = spacesEndpointValue.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+
+/**
+ * Public URL of an object, always absolute and virtual-hosted style:
+ * https://<bucket>.<endpoint>/<key>.
+ *
+ * Never trust `s3.upload().Location`: files larger than the SDK's 5 MB part
+ * size go through a multipart upload, and Spaces answers
+ * CompleteMultipartUpload with a path-style Location that has NO protocol
+ * ("blr1.digitaloceanspaces.com/<bucket>/<key>"). Browsers treat that as a
+ * relative link, so every large upload (brochures, reports) 404'd.
+ */
+const buildPublicUrl = (key) => `https://${bucketName}.${endpointHost}/${String(key).replace(/^\/+/, '')}`;
+
+/**
+ * Repair a stored URL produced by the multipart bug above. Returns the input
+ * unchanged when it is not one of those broken URLs.
+ */
+const normalizeSpacesUrl = (url) => {
+  if (typeof url !== 'string') return url;
+  const brokenPrefix = `${endpointHost}/${bucketName}/`;
+  const bare = url.replace(/^https?:\/\//i, '');
+  if (bare.startsWith(brokenPrefix)) {
+    return buildPublicUrl(bare.slice(brokenPrefix.length));
+  }
+  return url;
+};
+
 /**
  * Upload file to DigitalOcean Spaces
  * @param {Object} file - Multer file object
@@ -73,7 +103,7 @@ const uploadToSpaces = async (file, folder = 'uploads', options = {}) => {
 
     return {
       success: true,
-      fileUrl: result.Location,
+      fileUrl: buildPublicUrl(result.Key || fileName),
       key: result.Key,
       bucket: result.Bucket,
       size: fileContent.length
@@ -119,5 +149,7 @@ module.exports = {
   uploadToSpaces,
   deleteFromSpaces,
   extractKeyFromUrl,
+  buildPublicUrl,
+  normalizeSpacesUrl,
   s3
 };

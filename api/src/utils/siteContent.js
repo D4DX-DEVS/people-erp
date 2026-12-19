@@ -213,6 +213,13 @@ function collectImageKeys(page) {
     (s.images || []).forEach(img => img.imageKey && keys.push(img.imageKey));
     (s.items || []).forEach(it => it.imageKey && keys.push(it.imageKey));
   });
+  // Project pages: photos uploaded for the per-location pages
+  ((page.locationMap && page.locationMap.points) || []).forEach(p => {
+    const lp = p.page || {};
+    if (lp.coverImageKey) keys.push(lp.coverImageKey);
+    (lp.images || []).forEach(img => img.imageKey && keys.push(img.imageKey));
+    (lp.updates || []).forEach(u => u.imageKey && keys.push(u.imageKey));
+  });
   return keys;
 }
 
@@ -226,5 +233,6 @@ module.exports = {
   resolveContentSource,
   hydrateSections,
   parseProjectLinks,
-  collectImageKeys
+  collectImageKeys,
+  resolveGalleryAlbums
 };

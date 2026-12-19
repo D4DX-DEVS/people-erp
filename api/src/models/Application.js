@@ -662,6 +662,62 @@ const applicationSchema = new mongoose.Schema({
     reason: String
   }],
 
+  // Hold — an admin paused the application and must say why. While on hold
+  // the application cannot be approved, rejected or moved between stages
+  // until it is released back to the status it had (hold.previousStatus).
+  hold: {
+    reason: String,
+    heldBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    heldByRole: String,
+    heldAt: Date,
+    previousStatus: String,
+    previousStage: String,
+    releasedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    releasedAt: Date,
+    releaseNotes: String
+  },
+  holdHistory: [{
+    reason: String,
+    heldBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    heldByRole: String,
+    heldAt: Date,
+    previousStatus: String,
+    releasedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    releasedAt: Date,
+    releaseNotes: String
+  }],
+
+  // Workflow history for "Undo". Every save that changes the status, the
+  // current stage or any stage's status records the workflow state from
+  // BEFORE the change (see the pre-save hook below), so an admin can roll a
+  // wrong decision back regardless of which screen made it.
+  workflowHistory: [{
+    fromStatus: String,
+    toStatus: String,
+    fromStage: String,
+    toStage: String,
+    changedAt: { type: Date, default: Date.now },
+    changedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    changedByRole: String,
+    // Groups several saves of one request into a single undo step
+    requestId: String,
+    // Optional label for the action (e.g. 'hold', 'withdraw_reject')
+    action: String,
+    note: String,
+    snapshot: { type: mongoose.Schema.Types.Mixed },
+    // Payments this change cancelled, with the status each had, so undoing
+    // the change can reinstate them
+    cancelledPayments: [{
+      kind: { type: String, enum: ['payment', 'recurring'] },
+      id: mongoose.Schema.Types.ObjectId,
+      previousStatus: String
+    }],
+    undone: { type: Boolean, default: false },
+    undoneAt: Date,
+    undoneBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    undoReason: String
+  }],
+
   // Metadata
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
@@ -693,6 +749,149 @@ applicationSchema.index({ isRenewal: 1 });
 // Compound indexes for hot lookups (existing-application check & duplicate detection)
 applicationSchema.index({ scheme: 1, status: 1 });
 applicationSchema.index({ beneficiary: 1, scheme: 1, status: 1 });
+
+// ─── Workflow history (Undo) ──────────────────────────────────────────────────
+
+// Top-level fields an undo restores. Stage statuses are restored separately
+// (per stage, by _id) so comments / documents / attachments added since stay.
+const WORKFLOW_FIELDS = [
+  'status', 'currentStage',
+  'approvedAmount', 'approvedBy', 'approvedAt', 'approvalComments',
+  'reviewedBy', 'reviewedAt', 'reviewComments',
+  'committeeApprovedBy', 'committeeApprovedAt', 'committeeComments', 'interviewReport',
+  'interview', 'distributionTimeline', 'isRecurring', 'recurringConfig',
+  'expiryDate', 'renewalDueDate', 'renewalStatus', 'renewalNotificationSent',
+  'hold'
+];
+const MAX_WORKFLOW_HISTORY = 25;
+
+// Deep copy that keeps Dates / ObjectIds and drops mongoose wrappers
+function cloneWorkflowValue(value) {
+  if (value === undefined || value === null) return null;
+  if (value instanceof Date) return new Date(value.getTime());
+  if (value instanceof mongoose.Types.ObjectId) return new mongoose.Types.ObjectId(value.toString());
+  if (typeof value.toObject === 'function') return cloneWorkflowValue(value.toObject({ depopulate: true, virtuals: false }));
+  if (Array.isArray(value)) return value.map(cloneWorkflowValue);
+  if (typeof value === 'object') {
+    if (value._bsontype === 'ObjectId' || value._bsontype === 'ObjectID') return new mongoose.Types.ObjectId(value.toString());
+    const out = {};
+    Object.keys(value).forEach((key) => { out[key] = cloneWorkflowValue(value[key]); });
+    return out;
+  }
+  return value;
+}
+
+const refId = (ref) => (ref && ref._id ? ref._id : ref) || null;
+
+/** Workflow state of an application document (cheap: never touches formData). */
+function captureWorkflowState(doc) {
+  const snapshot = {};
+  // Only paths the query loaded: a projected document must never make undo
+  // wipe fields it simply did not read.
+  WORKFLOW_FIELDS.forEach((field) => {
+    if (!doc.isSelected(field)) return;
+    const populatedId = doc.populated(field);
+    snapshot[field] = cloneWorkflowValue(populatedId || doc.get(field));
+  });
+  if (!doc.isSelected('applicationStages')) return snapshot;
+  snapshot.stages = (doc.applicationStages || []).map((stage) => ({
+    _id: stage._id,
+    name: stage.name,
+    status: stage.status,
+    completedAt: stage.completedAt || null,
+    completedBy: cloneWorkflowValue(refId(stage.completedBy)),
+    notes: stage.notes || null
+  }));
+  return snapshot;
+}
+
+function workflowSignature(state) {
+  return [state.status, state.currentStage, ...(state.stages || []).map(s => `${s._id}:${s.status}`)].join('|');
+}
+
+/** Put a captured workflow state back on the document. */
+function restoreWorkflowState(doc, snapshot) {
+  WORKFLOW_FIELDS.forEach((field) => {
+    if (!Object.prototype.hasOwnProperty.call(snapshot, field)) return;
+    const value = snapshot[field];
+    doc.set(field, value === null ? undefined : cloneWorkflowValue(value));
+  });
+  (snapshot.stages || []).forEach((saved) => {
+    const stage = doc.applicationStages && doc.applicationStages.id(saved._id);
+    if (!stage) return;
+    stage.status = saved.status;
+    stage.completedAt = saved.completedAt || undefined;
+    stage.completedBy = saved.completedBy || undefined;
+    stage.notes = saved.notes || undefined;
+  });
+}
+
+applicationSchema.statics.captureWorkflowState = captureWorkflowState;
+applicationSchema.statics.restoreWorkflowState = restoreWorkflowState;
+applicationSchema.statics.WORKFLOW_FIELDS = WORKFLOW_FIELDS;
+
+applicationSchema.post('init', function () {
+  this.$locals.workflowOriginal = captureWorkflowState(this);
+});
+
+applicationSchema.pre('save', function (next) {
+  try {
+    const original = this.$locals.workflowOriginal;
+    if (this.isNew || !original || this.$locals.skipWorkflowHistory) return next();
+    // Writing the array on a projection that left it out would overwrite it
+    if (!this.isSelected('workflowHistory') || !this.isSelected('status')) return next();
+    // A beneficiary submitting their own draft is not a workflow decision
+    if (original.status === 'draft') return next();
+
+    const current = captureWorkflowState(this);
+    if (workflowSignature(original) === workflowSignature(current)) return next();
+
+    const { getRequestContext } = require('../utils/requestContext');
+    const ctx = getRequestContext();
+    const actor = ctx?.req?.user;
+    const meta = this.$locals.workflowMeta || {};
+    if (!Array.isArray(this.workflowHistory)) this.workflowHistory = [];
+    const last = this.workflowHistory[this.workflowHistory.length - 1];
+
+    if (ctx && last && last.requestId === ctx.id && !last.undone) {
+      // Another save in the same request: one undo step, keep the first snapshot
+      last.toStatus = this.status;
+      last.toStage = this.currentStage;
+      if (meta.action) last.action = meta.action;
+      if (meta.note) last.note = meta.note;
+      if (meta.cancelledPayments?.length) last.cancelledPayments.push(...meta.cancelledPayments);
+    } else {
+      this.workflowHistory.push({
+        fromStatus: original.status,
+        toStatus: this.status,
+        fromStage: original.currentStage,
+        toStage: this.currentStage,
+        changedAt: new Date(),
+        changedBy: actor?._id || refId(this.updatedBy) || undefined,
+        changedByRole: ctx?.req?.userRole || actor?.role || undefined,
+        requestId: ctx?.id,
+        action: meta.action,
+        note: meta.note,
+        snapshot: original,
+        cancelledPayments: meta.cancelledPayments || []
+      });
+      if (this.workflowHistory.length > MAX_WORKFLOW_HISTORY) {
+        this.workflowHistory.splice(0, this.workflowHistory.length - MAX_WORKFLOW_HISTORY);
+      }
+    }
+    this.$locals.workflowMeta = null;
+    next();
+  } catch (err) {
+    // History must never block a real save
+    console.error('⚠️ workflowHistory hook failed:', err.message);
+    next();
+  }
+});
+
+applicationSchema.post('save', function () {
+  this.$locals.workflowOriginal = captureWorkflowState(this);
+  this.$locals.skipWorkflowHistory = false;
+});
 
 // Pre-save middleware to generate application number (atomic, race-condition safe)
 applicationSchema.pre('save', async function(next) {

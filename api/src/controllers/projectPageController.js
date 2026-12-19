@@ -7,8 +7,9 @@ const Partner = require('../models/Partner');
 const { deleteFromSpaces } = require('../utils/s3Upload');
 const { buildFranchiseReadFilter } = require('../utils/franchiseFilterHelper');
 const { searchPlaces, reversePlace } = require('../utils/geocoder');
+const NewsEvent = require('../models/NewsEvent');
 const {
-  slugify, hydrateSections, collectImageKeys, PUBLIC_PROJECT_STATUSES, PUBLIC_PROJECT_SORT
+  slugify, hydrateSections, collectImageKeys, resolveGalleryAlbums, PUBLIC_PROJECT_STATUSES, PUBLIC_PROJECT_SORT
 } = require('../utils/siteContent');
 
 const PROJECT_ADMIN_FIELDS = 'name code description category status startDate endDate displayOrder';
@@ -77,11 +78,75 @@ const MAX_MAP_POINTS = 200;
 const cleanText = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 
 /** Map settings + points; a point without a name or valid coordinates inside India is dropped. */
+const cleanUrl = (value) => {
+  const url = cleanText(value, 1000);
+  return /^https?:\/\//i.test(url) ? url : '';
+};
+const cleanLink = (value) => {
+  const link = cleanText(value, 500);
+  return /^(https?:\/\/|\/)/i.test(link) ? link : '';
+};
+const cleanIds = (ids, max) => [...new Set((Array.isArray(ids) ? ids : [])
+  .map(String)
+  .filter(id => mongoose.Types.ObjectId.isValid(id)))].slice(0, max);
+
+/** The optional public page of one map location (photos, albums, news). */
+function sanitizeLocationPage(input) {
+  const src = input && typeof input === 'object' ? input : {};
+  return {
+    enabled: !!src.enabled,
+    slug: slugify(cleanText(src.slug, 140)),
+    intro: cleanText(src.intro, 3000),
+    coverImageUrl: cleanUrl(src.coverImageUrl),
+    coverImageKey: cleanUrl(src.coverImageUrl) ? cleanText(src.coverImageKey, 300) : '',
+    images: (Array.isArray(src.images) ? src.images : []).slice(0, 60)
+      .map(img => ({
+        imageUrl: cleanUrl(img && img.imageUrl),
+        imageKey: cleanText(img && img.imageKey, 300),
+        caption: cleanText(img && img.caption, 200)
+      }))
+      .filter(img => img.imageUrl),
+    galleryAlbums: cleanIds(src.galleryAlbums, 12),
+    news: cleanIds(src.news, 20),
+    updates: (Array.isArray(src.updates) ? src.updates : []).slice(0, 30)
+      .map((u) => {
+        const date = u && u.date ? new Date(u.date) : null;
+        const imageUrl = cleanUrl(u && u.imageUrl);
+        return {
+          title: cleanText(u && u.title, 200),
+          date: date && !Number.isNaN(date.getTime()) ? date : undefined,
+          body: cleanText(u && u.body, 5000),
+          imageUrl,
+          imageKey: imageUrl ? cleanText(u && u.imageKey, 300) : '',
+          link: cleanLink(u && u.link)
+        };
+      })
+      .filter(u => u.title)
+  };
+}
+
+/** Give every enabled location page a slug that is unique on this project page. */
+function assignLocationSlugs(points) {
+  const used = new Set();
+  points.forEach((p) => {
+    if (!p.page || !p.page.enabled) return;
+    const base = p.page.slug || slugify(p.name) || 'location';
+    let candidate = base;
+    let n = 2;
+    while (used.has(candidate)) candidate = `${base}-${n++}`;
+    used.add(candidate);
+    p.page.slug = candidate;
+  });
+  return points;
+}
+
 function sanitizeLocationMap(input, current) {
   const src = input && typeof input === 'object' ? input : {};
   const base = current || {};
   let points = base.points || [];
   if (Array.isArray(src.points)) {
+    // A client that does not send `page` keeps the page already saved for that point
+    const savedPages = new Map((base.points || []).map(p => [String(p._id), p.page]));
     points = src.points.slice(0, MAX_MAP_POINTS).map((p) => {
       const lat = Number(p && p.lat);
       const lng = Number(p && p.lng);
@@ -96,9 +161,13 @@ function sanitizeLocationMap(input, current) {
         lat: Math.round(lat * 1e6) / 1e6,
         lng: Math.round(lng * 1e6) / 1e6,
         district: cleanText(p.district, 80),
-        state: cleanText(p.state, 80)
+        state: cleanText(p.state, 80),
+        page: p.page !== undefined
+          ? sanitizeLocationPage(p.page)
+          : sanitizeLocationPage(savedPages.get(String(p._id)) || {})
       };
     }).filter(Boolean);
+    assignLocationSlugs(points);
   }
   return {
     visible: src.visible !== undefined ? !!src.visible : !!base.visible,
@@ -206,6 +275,81 @@ exports.getPublicBySlug = async (req, res) => {
   } catch (error) {
     console.error('Get public project page error:', error);
     res.status(500).json({ success: false, message: 'Failed to fetch project page', error: error.message });
+  }
+};
+
+/**
+ * Public page of one place on a project's map: its photos, Gallery albums,
+ * linked News & Events posts and location updates.
+ *
+ * GET /api/project-pages/public/:slug/locations/:locationSlug
+ */
+exports.getPublicLocation = async (req, res) => {
+  try {
+    const scope = buildFranchiseReadFilter(req);
+    const slug = String(req.params.slug || '');
+    const locationSlug = String(req.params.locationSlug || '');
+
+    const page = await ProjectPage.findOne({ slug, status: 'published', ...scope })
+      .select('slug project overview.accentColor locationMap')
+      .lean();
+    const notFound = () => res.status(404).json({ success: false, message: 'Location page not found' });
+    if (!page || !page.locationMap || !page.locationMap.visible) return notFound();
+
+    const project = await Project.findOne({ _id: page.project, status: { $in: PUBLIC_PROJECT_STATUSES }, ...scope })
+      .select('name category')
+      .lean();
+    if (!project) return notFound();
+
+    const points = page.locationMap.points || [];
+    const point = points.find(p => p.page && p.page.enabled && p.page.slug === locationSlug);
+    if (!point) return notFound();
+
+    const lp = point.page;
+    const [albums, news] = await Promise.all([
+      resolveGalleryAlbums(lp.galleryAlbums, scope),
+      (lp.news || []).length
+        ? NewsEvent.find({ _id: { $in: lp.news }, status: 'published', ...scope })
+          .select('title description category imageUrl publishDate')
+          .lean()
+        : []
+    ]);
+    const newsById = new Map(news.map(n => [String(n._id), n]));
+
+    res.json({
+      success: true,
+      data: {
+        project: { _id: project._id, name: project.name, slug: page.slug },
+        region: page.locationMap.region,
+        accentColor: (page.overview && page.overview.accentColor) || '',
+        location: {
+          _id: point._id,
+          name: point.name,
+          description: point.description,
+          address: point.address,
+          lat: point.lat,
+          lng: point.lng,
+          district: point.district,
+          state: point.state,
+          intro: lp.intro,
+          coverImageUrl: lp.coverImageUrl,
+          images: (lp.images || []).map(({ imageUrl, caption }) => ({ imageUrl, caption })),
+          updates: (lp.updates || [])
+            .map(({ _id, title, date, body, imageUrl, link }) => ({ _id, title, date, body, imageUrl, link }))
+            .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
+        },
+        albums,
+        news: (lp.news || []).map(id => newsById.get(String(id))).filter(Boolean)
+          .map(n => ({ ...n, description: String(n.description || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240) })),
+        // The project's other places that have their own page, for "More locations"
+        otherLocations: points
+          .filter(p => p.page && p.page.enabled && p.page.slug && p.page.slug !== locationSlug)
+          .map(p => ({ name: p.name, slug: p.page.slug, district: p.district, state: p.state, coverImageUrl: p.page.coverImageUrl || '' }))
+      }
+    });
+  } catch (error) {
+    console.error('Get public location page error:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch location page', error: error.message });
   }
 };
 

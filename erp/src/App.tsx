@@ -29,6 +29,7 @@ import GalleryListPage from "./pages/site/GalleryListPage";
 import VideosListPage from "./pages/site/VideosListPage";
 import ProjectsListPage from "./pages/site/ProjectsListPage";
 import ProjectDetailPage from "./pages/site/ProjectDetailPage";
+import ProjectLocationPage from "./pages/site/ProjectLocationPage";
 import MediaListPage from "./pages/site/MediaListPage";
 import SchemeDetailPage from "./pages/site/SchemeDetailPage";
 import SchemesListPage from "./pages/site/SchemesListPage";
@@ -44,6 +45,7 @@ import FieldVerificationApplications from "./pages/applications/FieldVerificatio
 import InterviewScheduledApplications from "./pages/applications/InterviewScheduledApplications";
 import ApprovedApplications from "./pages/applications/ApprovedApplications";
 import RejectedApplications from "./pages/applications/RejectedApplications";
+import OnHoldApplications from "./pages/applications/OnHoldApplications";
 import CompletedApplications from "./pages/applications/CompletedApplications";
 import CommitteeApproval from "./pages/CommitteeApproval";
 import Donors from "./pages/Donors";
@@ -168,6 +170,7 @@ const App = () => (
             <Route path="/media" element={<MediaListPage />} />
             <Route path="/projects-hub" element={<ProjectsListPage />} />
             <Route path="/projects-hub/:slug" element={<ProjectDetailPage />} />
+            <Route path="/projects-hub/:slug/locations/:locationSlug" element={<ProjectLocationPage />} />
             <Route path="/schemes" element={<SchemesListPage />} />
             <Route path="/schemes/:slug" element={<SchemeDetailPage />} />
             <Route path="/p/:slug" element={<SitePageView />} />
@@ -217,6 +220,7 @@ const App = () => (
             <Route path="/applications/interview-scheduled" element={<AuthGuard><Layout><InterviewScheduledApplications /></Layout></AuthGuard>} />
             <Route path="/applications/approved" element={<AuthGuard><Layout><ApprovedApplications /></Layout></AuthGuard>} />
             <Route path="/applications/rejected" element={<AuthGuard><Layout><RejectedApplications /></Layout></AuthGuard>} />
+            <Route path="/applications/on-hold" element={<AuthGuard><Layout><OnHoldApplications /></Layout></AuthGuard>} />
             <Route path="/applications/completed" element={<AuthGuard><Layout><CompletedApplications /></Layout></AuthGuard>} />
             <Route path="/upcoming-interviews" element={<AuthGuard><Layout><InterviewScheduledApplications /></Layout></AuthGuard>} />
             <Route path="/committee-approval" element={<AuthGuard><Layout><CommitteeApproval /></Layout></AuthGuard>} />

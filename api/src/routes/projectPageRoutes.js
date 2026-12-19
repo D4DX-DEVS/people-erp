@@ -6,6 +6,7 @@ const { hasAnyPermission } = require('../middleware/rbacMiddleware');
 
 // Public
 router.get('/public/:slug', projectPageController.getPublicBySlug);
+router.get('/public/:slug/locations/:locationSlug', projectPageController.getPublicLocation);
 
 // Protected (images are uploaded through POST /api/site-pages/upload-image)
 router.use(authenticate);

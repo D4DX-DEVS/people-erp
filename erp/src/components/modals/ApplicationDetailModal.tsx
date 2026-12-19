@@ -20,6 +20,7 @@ import { TransferApplicationModal } from './TransferApplicationModal';
 import { ApplicationEditModal } from './ApplicationEditModal';
 import { computeTableTotals, formatTotal, getActiveTotals } from '@/lib/tableTotals';
 import { applyAutoSums } from '@/lib/autoSum';
+import { ApplicationWorkflowActions, ApplicationHoldBanner } from '../applications/ApplicationWorkflowActions';
 
 // Button that auto-syncs application top-level status based on current stage states
 const SyncStatusButton: React.FC<{ applicationId: string; onSynced: () => void }> = ({ applicationId, onSynced }) => {
@@ -85,7 +86,8 @@ const StageItem: React.FC<{
   userRole?: string;
   userId?: string;
   isApplicationRejected?: boolean;
-}> = ({ stage, applicationId, showAction, onUpdate, userRole, userId, isApplicationRejected = false }) => {
+  isApplicationOnHold?: boolean;
+}> = ({ stage, applicationId, showAction, onUpdate, userRole, userId, isApplicationRejected = false, isApplicationOnHold = false }) => {
   const { toast } = useToast();
   const [updating, setUpdating] = useState(false);
   const [showUpdateForm, setShowUpdateForm] = useState(false);
@@ -559,7 +561,7 @@ const StageItem: React.FC<{
           )}
 
           {/* Update Stage Form - Compact (hidden if user role not allowed on this stage) */}
-          {(stage.status === 'pending' || stage.status === 'in_progress') && !showAction && canActOnStage && !isApplicationRejected && (
+          {(stage.status === 'pending' || stage.status === 'in_progress') && !showAction && canActOnStage && !isApplicationRejected && !isApplicationOnHold && (
             <div className="mt-2">
               {!showUpdateForm ? (
                 <Button
@@ -1905,6 +1907,8 @@ export const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
               ) : (
               <div className="p-6 space-y-6">
               <>
+              <ApplicationHoldBanner application={application} />
+
               {/* Duplicate Warning */}
               {application.duplicateInfo?.isDuplicate && (
                 <div className="rounded-lg border border-orange-300 bg-orange-50 p-4 space-y-2">
@@ -2570,6 +2574,7 @@ export const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
                                 userRole={user?.role}
                                 userId={user?.id}
                                 isApplicationRejected={application.status === 'rejected'}
+                                isApplicationOnHold={application.status === 'on_hold'}
                               />
                               
                               {/* Update History - Compact */}
@@ -2765,18 +2770,26 @@ export const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className={`${showAction === "revert" ? "block p-4 bg-gray-50/50" : "flex items-center justify-between p-6"} border-t transition-all duration-300`}>
+        <div className={`${showAction === "revert" ? "block p-4 bg-gray-50/50" : "flex flex-wrap items-center justify-between gap-3 p-6"} border-t transition-all duration-300`}>
           {showAction !== "revert" && (
-            <Button variant="outline" onClick={() => {
-              if (showAction) {
-                setShowAction(null);
-                setRemarks("");
-              } else {
-                onClose();
-              }
-            }}>
-              {showAction ? "Cancel" : "Close"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" onClick={() => {
+                if (showAction) {
+                  setShowAction(null);
+                  setRemarks("");
+                } else {
+                  onClose();
+                }
+              }}>
+                {showAction ? "Cancel" : "Close"}
+              </Button>
+              {application && !showAction && (
+                <ApplicationWorkflowActions
+                  application={application}
+                  onChanged={() => { fetchApplicationDetails(); onActionComplete?.(); }}
+                />
+              )}
+            </div>
           )}
           
           {application && !showAction && canApprove && (
@@ -2821,7 +2834,7 @@ export const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
 
           {/* Forward Back — shown independently for any non-terminal, non-first-stage application */}
           {application && !showAction && canApprove &&
-            !['approved', 'rejected', 'completed', 'disbursed', 'cancelled'].includes(application.status) &&
+            !['approved', 'rejected', 'completed', 'disbursed', 'cancelled', 'on_hold'].includes(application.status) &&
             (application.applicationStages?.filter((s: any) => s.status === 'completed').length ?? 0) > 0 && (
             <Button 
               className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white border-0"

@@ -6,7 +6,7 @@
  */
 
 const { getAnswerColumns } = require('../utils/formDataFilter');
-const { buildApplicationQueryFilter } = require('../utils/applicationQueryFilter');
+const { buildApplicationQueryFilter, buildApplicationSort } = require('../utils/applicationQueryFilter');
 const { buildFranchiseReadFilter } = require('../utils/franchiseFilterHelper');
 
 // ==================== PAYMENTS ====================
@@ -438,7 +438,7 @@ function partnerFilterBuilder(filters) {
 
 module.exports = {
   payment: { columns: paymentColumns, populate: paymentPopulate, filterBuilder: paymentFilterBuilder, filenamePrefix: 'payments', defaultSort: { createdAt: -1 } },
-  application: { columns: applicationColumnsBuilder, selectFields: applicationSelectBuilder, populate: applicationPopulate, filterBuilder: applicationFilterBuilder, filenamePrefix: 'applications', defaultSort: { submittedAt: -1, createdAt: -1 } },
+  application: { columns: applicationColumnsBuilder, selectFields: applicationSelectBuilder, populate: applicationPopulate, filterBuilder: applicationFilterBuilder, sortBuilder: buildApplicationSort, filenamePrefix: 'applications', defaultSort: { submittedAt: -1, createdAt: -1 } },
   donor: { columns: donorColumns, populate: donorPopulate, filterBuilder: donorFilterBuilder, filenamePrefix: 'donors', defaultSort: { createdAt: -1 } },
   donation: { columns: donationColumns, populate: donationPopulate, filterBuilder: donationFilterBuilder, filenamePrefix: 'donations', defaultSort: { createdAt: -1 } },
   user: { columns: userColumns, populate: userPopulate, filterBuilder: userFilterBuilder, filenamePrefix: 'users', defaultSort: { createdAt: -1 } },

@@ -63,7 +63,31 @@ const projectPageSchema = new mongoose.Schema({
       lat: { type: Number, required: true },
       lng: { type: Number, required: true },
       district: { type: String, default: '', maxlength: 80 },
-      state: { type: String, default: '', maxlength: 80 }
+      state: { type: String, default: '', maxlength: 80 },
+      // Optional public page for this place (/projects-hub/:slug/locations/:page.slug):
+      // its own photos, Gallery albums, News & Events posts and local updates.
+      page: {
+        enabled: { type: Boolean, default: false },
+        slug: { type: String, default: '', maxlength: 140 },
+        intro: { type: String, default: '', maxlength: 3000 },
+        coverImageUrl: { type: String, default: '' },
+        coverImageKey: { type: String, default: '' },
+        images: [{
+          imageUrl: { type: String, required: true },
+          imageKey: { type: String, default: '' },
+          caption: { type: String, default: '', maxlength: 200 }
+        }],
+        galleryAlbums: [{ type: mongoose.Schema.Types.ObjectId, ref: 'GalleryAlbum' }],
+        news: [{ type: mongoose.Schema.Types.ObjectId, ref: 'NewsEvent' }],
+        updates: [{
+          title: { type: String, required: true, maxlength: 200 },
+          date: { type: Date },
+          body: { type: String, default: '', maxlength: 5000 },
+          imageUrl: { type: String, default: '' },
+          imageKey: { type: String, default: '' },
+          link: { type: String, default: '', maxlength: 500 }
+        }]
+      }
     }]
   },
   sections: [sectionSchema],

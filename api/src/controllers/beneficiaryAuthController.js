@@ -339,7 +339,7 @@ class BeneficiaryAuthController {
   async updateProfile(req, res) {
     try {
       const userId = req.user._id;
-      const { name, profile } = req.body;
+      const { name, profile, email } = req.body;
 
       // The signup flow assigns a placeholder name ("Beneficiary 5555"). The profile
       // cannot be saved until that is replaced with a real name, since saving also
@@ -360,23 +360,55 @@ class BeneficiaryAuthController {
         updateData.name = name.trim();
       }
 
+      const unsetData = {};
+
+      // Email is optional: a value must look like an email, '' clears it
+      if (email !== undefined) {
+        const cleanEmail = String(email || '').trim().toLowerCase();
+        if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+          return ResponseHelper.error(res, 'Please enter a valid email address', 400);
+        }
+        if (cleanEmail) updateData.email = cleanEmail;
+        else unsetData.email = '';
+      }
+
       // Update profile fields if provided
       if (profile) {
         if (profile.dateOfBirth) {
-          updateData['profile.dateOfBirth'] = profile.dateOfBirth;
+          const dob = new Date(profile.dateOfBirth);
+          const oldest = new Date();
+          oldest.setFullYear(oldest.getFullYear() - 120);
+          if (Number.isNaN(dob.getTime()) || dob > new Date() || dob < oldest) {
+            return ResponseHelper.error(res, 'Please enter a valid date of birth', 400);
+          }
+          updateData['profile.dateOfBirth'] = dob;
         }
         if (profile.gender) {
+          // Beneficiaries pick Male or Female only
+          if (!['male', 'female'].includes(profile.gender)) {
+            return ResponseHelper.error(res, 'Please select Male or Female', 400);
+          }
           updateData['profile.gender'] = profile.gender;
         }
         // Profile photo (avatar). Allow setting a new URL or clearing it ('').
         if (profile.avatar !== undefined) {
           updateData['profile.avatar'] = profile.avatar;
         }
-        if (profile.address) {
-          updateData['profile.address'] = profile.address;
+        // Set only the address / contact parts sent, so a partial update
+        // (e.g. street + pincode) keeps the rest (state defaults to Kerala).
+        if (profile.address && typeof profile.address === 'object') {
+          ['street', 'area', 'district', 'state', 'pincode'].forEach((key) => {
+            if (profile.address[key] !== undefined) {
+              updateData[`profile.address.${key}`] = String(profile.address[key] || '').trim();
+            }
+          });
         }
-        if (profile.emergencyContact) {
-          updateData['profile.emergencyContact'] = profile.emergencyContact;
+        if (profile.emergencyContact && typeof profile.emergencyContact === 'object') {
+          ['name', 'phone', 'relation'].forEach((key) => {
+            if (profile.emergencyContact[key] !== undefined) {
+              updateData[`profile.emergencyContact.${key}`] = String(profile.emergencyContact[key] || '').trim();
+            }
+          });
         }
         // Update location references
         if (profile.location) {
@@ -394,7 +426,7 @@ class BeneficiaryAuthController {
 
       const user = await User.findByIdAndUpdate(
         userId,
-        { $set: updateData },
+        { $set: updateData, ...(Object.keys(unsetData).length > 0 && { $unset: unsetData }) },
         { new: true, runValidators: true }
       )
         .select('-password -otp')

@@ -321,6 +321,7 @@ export default function WebsiteProjectPageBuilder() {
 
       <ProjectLocationsEditor
         value={locationMap}
+        projectSlug={exists ? page.slug : undefined}
         disabled={!canWrite}
         accent={ov.accentColor ? colorValue(ov.accentColor) : undefined}
         onChange={(next) => updatePage({ locationMap: next })}

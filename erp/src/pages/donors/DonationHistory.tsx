@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { History, Calendar, IndianRupee, Filter } from "lucide-react";
+import { History, Calendar, IndianRupee, Filter, Eye, EyeOff } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,8 @@ import { useExport } from "@/hooks/useExport";
 import ExportButton from "@/components/common/ExportButton";
 import { donationExportColumns } from "@/utils/exportColumns";
 import { donations as donationsApi } from "@/lib/api";
+import { DonationDetailDialog } from "@/components/donations/DonationDetailDialog";
+import { DonationReceiptActions } from "@/components/donations/DonationReceiptActions";
 
 export default function DonationHistory() {
   const [filters, setFilters] = useState({
@@ -21,6 +23,8 @@ export default function DonationHistory() {
     page: 1,
     limit: 10,
   });
+
+  const [detailDonationId, setDetailDonationId] = useState<string | null>(null);
 
   // Use donation history hook for paginated data
   const { data: donationHistory, isLoading } = useDonationHistory(filters);
@@ -79,6 +83,11 @@ export default function DonationHistory() {
 
   return (
     <div className="space-y-6">
+      <DonationDetailDialog
+        donationId={detailDonationId}
+        open={!!detailDonationId}
+        onOpenChange={(open) => !open && setDetailDonationId(null)}
+      />
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -182,10 +191,19 @@ export default function DonationHistory() {
                         <IndianRupee className="h-5 w-5" />
                       </div>
                       <div>
-                        <h4 className="font-medium">
+                        <h4 className="font-medium flex items-center gap-2">
                           {donation.donor?.name || 'Anonymous Donor'}
+                          {donation.keepNamePrivate && (
+                            <span
+                              className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-normal text-amber-700"
+                              title="The donor asked to keep their name off the public website"
+                            >
+                              <EyeOff className="h-3 w-3" /> Private on website
+                            </span>
+                          )}
                         </h4>
-                        <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                          {donation.donor?.phone && <span>{donation.donor.phone}</span>}
                           <span className="flex items-center gap-1">
                             <Calendar className="h-3 w-3" />
                             {formatDate(donation.createdAt || donation.completedAt)}
@@ -204,6 +222,17 @@ export default function DonationHistory() {
                         {donation.status}
                       </Badge>
                     </div>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t pt-3">
+                    <Button variant="outline" size="sm" onClick={() => setDetailDonationId(String(donation.id))}>
+                      <Eye className="mr-1.5 h-3.5 w-3.5" />
+                      View details
+                    </Button>
+                    <DonationReceiptActions
+                      donationId={String(donation.id)}
+                      donationNumber={donation.donationNumber}
+                      status={donation.status}
+                    />
                   </div>
                   {donation.receiptNumber && (
                     <div className="mt-2 text-sm text-muted-foreground">

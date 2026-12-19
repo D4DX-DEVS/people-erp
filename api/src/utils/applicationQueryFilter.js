@@ -23,7 +23,9 @@ async function buildApplicationQueryFilter(query, req) {
     startDate = '',
     endDate = '',
     formFilters = '',
-    formRules = ''
+    formRules = '',
+    minScore = '',
+    maxScore = ''
   } = query;
 
   const filter = {};
@@ -81,7 +83,31 @@ async function buildApplicationQueryFilter(query, req) {
     }
   }
 
+  // Eligibility score range, in percent (0–100) of the form's max points
+  const min = minScore === '' || minScore === undefined ? NaN : Number(minScore);
+  const max = maxScore === '' || maxScore === undefined ? NaN : Number(maxScore);
+  if (Number.isFinite(min) || Number.isFinite(max)) {
+    filter['eligibilityScore.percentage'] = {};
+    if (Number.isFinite(min)) filter['eligibilityScore.percentage'].$gte = min;
+    if (Number.isFinite(max)) filter['eligibilityScore.percentage'].$lte = max;
+  }
+
   return filter;
 }
 
-module.exports = { buildApplicationQueryFilter };
+/**
+ * Sort for the admin listing / export from ?sortBy=. Ties fall back to the
+ * newest submission so paging stays stable.
+ */
+const APPLICATION_SORTS = {
+  newest: { submittedAt: -1, createdAt: -1 },
+  oldest: { submittedAt: 1, createdAt: 1 },
+  score_desc: { 'eligibilityScore.percentage': -1, 'eligibilityScore.totalPoints': -1, submittedAt: -1, _id: -1 },
+  score_asc: { 'eligibilityScore.percentage': 1, 'eligibilityScore.totalPoints': 1, submittedAt: -1, _id: -1 }
+};
+
+function buildApplicationSort(query = {}) {
+  return APPLICATION_SORTS[query.sortBy] || APPLICATION_SORTS.newest;
+}
+
+module.exports = { buildApplicationQueryFilter, buildApplicationSort };

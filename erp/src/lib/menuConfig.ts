@@ -178,6 +178,16 @@ export const menuCategories: MenuCategory[] = [
             keywords: ["rejected", "denied"],
           },
           {
+            to: "/applications/on-hold",
+            label: "On Hold",
+            permissions: [
+              "applications.read.all",
+              "applications.read.regional",
+              "applications.read.own",
+            ],
+            keywords: ["hold", "on hold", "paused", "held"],
+          },
+          {
             to: "/applications/completed",
             label: "Completed",
             permissions: [

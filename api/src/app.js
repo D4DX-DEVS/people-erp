@@ -63,6 +63,11 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(compression());
 
+// Per-request context (who is acting) for model hooks — e.g. the application
+// workflow history that powers "Undo". Mounted after the body parsers so their
+// stream callbacks do not drop the context.
+app.use(require('./utils/requestContext').requestContextMiddleware);
+
 // Serve org logo and other static assets from src/assets
 // Override CORP header so cross-origin pages (e.g. Netlify) can load images
 const assetsCrossOrigin = (req, res, next) => {

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef, useState } from "react";
-import { AlertTriangle, Crosshair, Loader2, MapPin, Plus, Search, Trash2, X } from "lucide-react";
+import { AlertTriangle, Crosshair, FileText, Loader2, MapPin, Plus, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { projectPages } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { MAP_REGIONS, useBoundaries, locatePoint, pointInRegion } from "@/lib/geoBoundaries";
 import type { ProjectLocationMap, ProjectLocationPoint, ProjectMapRegion } from "@/types/projectPage";
+import { LocationPageEditor } from "./LocationPageEditor";
 
 const LocationMap = lazy(() => import("./LocationMap"));
 
@@ -43,13 +44,15 @@ const areaText = (p: Pick<ProjectLocationPoint, "district" | "state">) =>
  * confirm them onto a Kerala-districts or India-states map, and edit the list.
  */
 export function ProjectLocationsEditor({
-  value, onChange, disabled, accent,
+  value, onChange, disabled, accent, projectSlug,
 }: {
   value: ProjectLocationMap;
   onChange: (next: ProjectLocationMap) => void;
   disabled?: boolean;
   /** CSS colour for pins (the page's accent). */
   accent?: string;
+  /** Saved slug of the project page, for the location pages' addresses. */
+  projectSlug?: string;
 }) {
   const kerala = useBoundaries("kerala", value.visible);
   const india = useBoundaries("india", value.visible);
@@ -62,6 +65,7 @@ export function ProjectLocationsEditor({
   const [pending, setPending] = useState<PendingPlace | null>(null);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [street, setStreet] = useState(false);
+  const [pageEditing, setPageEditing] = useState<number | null>(null);
   const lookup = useRef(0);
 
   const region = value.region;
@@ -419,6 +423,16 @@ export function ProjectLocationsEditor({
                             >
                               <Crosshair className="h-4 w-4" />
                             </Button>
+                            <Button
+                              type="button"
+                              variant={p.page?.enabled ? "secondary" : "ghost"}
+                              size="icon"
+                              className="h-8 w-8 shrink-0"
+                              title="Location page (photos & news)"
+                              onClick={() => setPageEditing(i)}
+                            >
+                              <FileText className={cn("h-4 w-4", p.page?.enabled && "text-primary")} />
+                            </Button>
                             {!disabled && (
                               <Button
                                 type="button"
@@ -443,6 +457,13 @@ export function ProjectLocationsEditor({
                             <span>{areaText(p)}</span>
                             <span>· {coords(p)}</span>
                             {off && <Badge variant="outline" className="border-amber-300 text-[10px] text-amber-700">Not on Kerala map</Badge>}
+                            {p.page?.enabled && (
+                              <button type="button" onClick={() => setPageEditing(i)}>
+                                <Badge variant="outline" className="border-primary/40 text-[10px] text-primary">
+                                  Page: {(p.page.images?.length || 0)} photo{p.page.images?.length === 1 ? "" : "s"} · {(p.page.news?.length || 0) + (p.page.updates?.length || 0)} news
+                                </Badge>
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
@@ -454,6 +475,14 @@ export function ProjectLocationsEditor({
           </div>
         </CardContent>
       )}
+      <LocationPageEditor
+        open={pageEditing !== null}
+        point={pageEditing !== null ? points[pageEditing] || null : null}
+        projectSlug={projectSlug}
+        disabled={disabled}
+        onOpenChange={(o) => !o && setPageEditing(null)}
+        onSave={(page) => pageEditing !== null && updatePoint(pageEditing, { page })}
+      />
     </Card>
   );
 }

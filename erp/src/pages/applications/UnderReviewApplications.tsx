@@ -12,6 +12,7 @@ import { ConfirmDecisionDialog } from "@/components/applications/ConfirmDecision
 import { TransferApplicationButton } from "@/components/applications/TransferApplicationButton";
 import { GenericFilters } from "@/components/filters/GenericFilters";
 import { FormQuestionFilters } from "@/components/filters/FormQuestionFilters";
+import { ApplicationScoreFilter } from "@/components/filters/ApplicationScoreFilter";
 import { useApplicationFilters } from "@/hooks/useApplicationFilters";
 import { useExport } from '@/hooks/useExport';
 import ExportButton from '@/components/common/ExportButton';
@@ -119,6 +120,7 @@ export default function UnderReviewApplications() {
     filterHook.filters.fromDate,
     filterHook.filters.toDate,
     filterHook.filters.quickDateFilter,
+    filterHook.filters.scoreFilter,
     pagination.limit,
   ]);
 
@@ -254,6 +256,7 @@ export default function UnderReviewApplications() {
         onQuickDateFilterChange={filterHook.setQuickDateFilter}
         onClearFilters={filterHook.clearAllFilters}
       />
+      <ApplicationScoreFilter value={filterHook.filters.scoreFilter} onChange={filterHook.setScoreFilter} />
       {filterHook.questionFields.length > 0 && (
         <FormQuestionFilters
           key={filterHook.filters.schemeFilter}

@@ -6,7 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, User, MapPin } from "lucide-react";
+import { Loader2, User, MapPin, Home, Phone } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { beneficiaryApi } from "@/services/beneficiaryApi";
 import { useOrgLogoUrl } from "@/hooks/useOrgLogoUrl";
@@ -27,6 +28,31 @@ interface Location {
 // api/src/controllers/beneficiaryAuthController.js
 const isPlaceholderName = (name: string) => /^(test\s+)?beneficiary\s*\d*$/i.test(name.trim());
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PINCODE_PATTERN = /^\d{6}$/;
+const PHONE_PATTERN = /^\d{10}$/;
+
+// yyyy-mm-dd in local time (what <input type="date"> uses)
+const toDateInput = (value?: string | null) => {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+/** Completed years since the date of birth, or null for an empty / future date. */
+const ageFromDob = (dob: string): number | null => {
+  if (!dob) return null;
+  const birth = new Date(`${dob}T00:00:00`);
+  if (Number.isNaN(birth.getTime())) return null;
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const m = today.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age -= 1;
+  return age >= 0 ? age : null;
+};
+
 export default function BeneficiaryProfileCompletion() {
   useCompactUI();
   const navigate = useNavigate();
@@ -38,10 +64,19 @@ export default function BeneficiaryProfileCompletion() {
   const [formData, setFormData] = useState({
     name: "",
     gender: "",
+    dateOfBirth: "",
+    email: "",
+    street: "",
+    pincode: "",
+    emergencyName: "",
+    emergencyPhone: "",
+    emergencyRelation: "",
     districtId: "",
     areaId: "",
     unitId: ""
   });
+  const age = ageFromDob(formData.dateOfBirth);
+  const todayInput = toDateInput(new Date().toISOString());
 
   const [districts, setDistricts] = useState<Location[]>([]);
   const [areas, setAreas] = useState<Location[]>([]);
@@ -107,7 +142,15 @@ export default function BeneficiaryProfileCompletion() {
         setFormData({
           // Blank out the auto-generated signup name so the user has to type a real one
           name: user.name && !isPlaceholderName(user.name) ? user.name : "",
-          gender: user.profile?.gender || "",
+          // Only Male / Female are offered; an old "other" must be re-picked
+          gender: ["male", "female"].includes(user.profile?.gender) ? user.profile.gender : "",
+          dateOfBirth: toDateInput(user.profile?.dateOfBirth),
+          email: user.email || "",
+          street: user.profile?.address?.street || "",
+          pincode: user.profile?.address?.pincode || "",
+          emergencyName: user.profile?.emergencyContact?.name || "",
+          emergencyPhone: user.profile?.emergencyContact?.phone || "",
+          emergencyRelation: user.profile?.emergencyContact?.relation || "",
           districtId,
           areaId,
           unitId: "", // Will be set by useEffect when units are loaded
@@ -222,6 +265,60 @@ export default function BeneficiaryProfileCompletion() {
       return;
     }
 
+    if (!formData.dateOfBirth) {
+      toast({
+        title: "Date of Birth Required",
+        description: "Please enter your date of birth",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (age === null || age > 120) {
+      toast({
+        title: "Invalid Date of Birth",
+        description: "Please enter a valid date of birth (not in the future)",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (formData.email.trim() && !EMAIL_PATTERN.test(formData.email.trim())) {
+      toast({
+        title: "Invalid Email",
+        description: "Please enter a valid email address or leave it blank",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!formData.street.trim()) {
+      toast({
+        title: "Address Required",
+        description: "Please enter your house name / address",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!PINCODE_PATTERN.test(formData.pincode.trim())) {
+      toast({
+        title: "Pincode Required",
+        description: "Please enter your 6-digit pincode",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (formData.emergencyPhone.trim() && !PHONE_PATTERN.test(formData.emergencyPhone.trim())) {
+      toast({
+        title: "Invalid Contact Number",
+        description: "Emergency contact number must be 10 digits",
+        variant: "destructive",
+      });
+      return;
+    }
+
     if (!formData.districtId) {
       toast({
         title: "District Required",
@@ -253,8 +350,19 @@ export default function BeneficiaryProfileCompletion() {
     try {
       const profileData = {
         name: formData.name.trim(),
+        email: formData.email.trim(),
         profile: {
           gender: formData.gender,
+          dateOfBirth: formData.dateOfBirth,
+          address: {
+            street: formData.street.trim(),
+            pincode: formData.pincode.trim(),
+          },
+          emergencyContact: {
+            name: formData.emergencyName.trim(),
+            phone: formData.emergencyPhone.trim(),
+            relation: formData.emergencyRelation.trim(),
+          },
           location: {
             district: formData.districtId,
             area: formData.areaId,
@@ -355,11 +463,117 @@ export default function BeneficiaryProfileCompletion() {
                     <RadioGroupItem value="female" id="female" />
                     <Label htmlFor="female" className="cursor-pointer font-normal">Female</Label>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <RadioGroupItem value="other" id="other" />
-                    <Label htmlFor="other" className="cursor-pointer font-normal">Other</Label>
-                  </div>
                 </RadioGroup>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-[1fr_120px]">
+                <div className="space-y-2">
+                  <Label htmlFor="dateOfBirth">Date of Birth *</Label>
+                  <Input
+                    id="dateOfBirth"
+                    type="date"
+                    max={todayInput}
+                    value={formData.dateOfBirth}
+                    onChange={(e) => handleInputChange('dateOfBirth', e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="age">Age</Label>
+                  <Input
+                    id="age"
+                    value={age !== null ? `${age} yrs` : ""}
+                    placeholder="Auto"
+                    disabled
+                    className="bg-muted"
+                  />
+                </div>
+              </div>
+              <p className="-mt-2 text-xs text-muted-foreground">Age is calculated automatically from your date of birth</p>
+
+              <div className="space-y-2">
+                <Label htmlFor="email">Email Address</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="you@example.com (optional)"
+                  value={formData.email}
+                  onChange={(e) => handleInputChange('email', e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* Address */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 border-b border-border/60 pb-2 text-sm font-semibold text-primary">
+                <Home className="h-4 w-4" />
+                Address
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="street">House Name / Address *</Label>
+                <Textarea
+                  id="street"
+                  rows={2}
+                  placeholder="House name, street, place, post office"
+                  value={formData.street}
+                  onChange={(e) => handleInputChange('street', e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="pincode">Pincode *</Label>
+                <Input
+                  id="pincode"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="6-digit pincode"
+                  value={formData.pincode}
+                  onChange={(e) => handleInputChange('pincode', e.target.value.replace(/\D/g, ''))}
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Emergency contact */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 border-b border-border/60 pb-2 text-sm font-semibold text-primary">
+                <Phone className="h-4 w-4" />
+                Guardian / Emergency Contact <span className="font-normal text-muted-foreground">(optional)</span>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="emergencyName">Name</Label>
+                  <Input
+                    id="emergencyName"
+                    placeholder="Contact person's name"
+                    value={formData.emergencyName}
+                    onChange={(e) => handleInputChange('emergencyName', e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="emergencyRelation">Relation</Label>
+                  <Input
+                    id="emergencyRelation"
+                    placeholder="e.g. Father, Mother, Spouse"
+                    value={formData.emergencyRelation}
+                    onChange={(e) => handleInputChange('emergencyRelation', e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="emergencyPhone">Mobile Number</Label>
+                <Input
+                  id="emergencyPhone"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  placeholder="10-digit mobile number"
+                  value={formData.emergencyPhone}
+                  onChange={(e) => handleInputChange('emergencyPhone', e.target.value.replace(/\D/g, ''))}
+                />
               </div>
             </div>
 

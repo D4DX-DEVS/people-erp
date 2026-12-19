@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Gift, Zap, UserPlus, History, Search } from "lucide-react";
+import { Plus, Gift, Zap, UserPlus, History, Search, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useRBAC } from "@/hooks/useRBAC";
 import { Donor } from "@/types/donor";
+import { DonationDetailDialog } from "@/components/donations/DonationDetailDialog";
 
 export default function Donations() {
   const { hasPermission } = useRBAC();
@@ -21,6 +22,7 @@ export default function Donations() {
   const [selectedDonor, setSelectedDonor] = useState<Donor | null>(null);
   const [newlyCreatedDonor, setNewlyCreatedDonor] = useState<Donor | null>(null);
   const [newDonorStep, setNewDonorStep] = useState<'donor' | 'donation'>('donor');
+  const [detailDonationId, setDetailDonationId] = useState<string | null>(null);
 
   // Get recent donations (last 20)
   const { data: donationsData, isLoading } = useRecentDonations(20);
@@ -78,6 +80,11 @@ export default function Donations() {
 
   return (
     <div className="space-y-6">
+      <DonationDetailDialog
+        donationId={detailDonationId}
+        open={!!detailDonationId}
+        onOpenChange={(open) => !open && setDetailDonationId(null)}
+      />
       {/* Modals */}
       
       {/* Quick Donation Dialog with Donor Search */}
@@ -222,7 +229,11 @@ export default function Donations() {
           ) : (donationsData?.donations?.length) ? (
             <div className="space-y-4">
               {(donationsData?.donations || []).map((donation) => (
-                <div key={donation.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow">
+                <div
+                  key={donation.id}
+                  className="border rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer"
+                  onClick={() => setDetailDonationId(String(donation.id))}
+                >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
                       <Avatar className="h-10 w-10">
@@ -240,16 +251,27 @@ export default function Donations() {
                           <span>Purpose: {donation.purpose}</span>
                           {donation.donationNumber && <span>#{donation.donationNumber}</span>}
                           {donation.panNumber && <span>PAN: {donation.panNumber}</span>}
+                          {donation.donor?.phone && <span>{donation.donor.phone}</span>}
                         </div>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <p className="font-bold text-lg text-green-600">
-                        {formatCurrency(donation.amount)}
-                      </p>
-                      <Badge className={getStatusColor(donation.status)}>
-                        {donation.status}
-                      </Badge>
+                    <div className="flex items-center gap-4">
+                      <div className="text-right">
+                        <p className="font-bold text-lg text-green-600">
+                          {formatCurrency(donation.amount)}
+                        </p>
+                        <Badge className={getStatusColor(donation.status)}>
+                          {donation.status}
+                        </Badge>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={(e) => { e.stopPropagation(); setDetailDonationId(String(donation.id)); }}
+                      >
+                        <Eye className="mr-1.5 h-3.5 w-3.5" />
+                        View
+                      </Button>
                     </div>
                   </div>
                   {donation.receiptNumber && (

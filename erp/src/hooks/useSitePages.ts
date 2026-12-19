@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { sitePages, projectPages, schemePages } from "@/lib/api";
 import type { SitePage, SitePageSummary } from "@/types/sitePage";
-import type { PublicProjectDetail } from "@/types/projectPage";
+import type { PublicLocationDetail, PublicProjectDetail } from "@/types/projectPage";
 import type { PublicSchemeDetail } from "@/types/schemePage";
 
 /** Published dynamic pages (nav + home overview). Cached and shared across the public site. */
@@ -39,6 +39,20 @@ export function usePublicProjectPage(slug?: string) {
     },
     enabled: !!slug,
     staleTime: 1000 * 60 * 5,
+  });
+}
+
+/** Public page of one place on a project's map. */
+export function usePublicProjectLocation(slug?: string, locationSlug?: string) {
+  return useQuery({
+    queryKey: ["project-location", slug, locationSlug],
+    queryFn: async () => {
+      const res: any = await projectPages.getPublicLocation(slug!, locationSlug!);
+      return (res?.data || null) as PublicLocationDetail | null;
+    },
+    enabled: !!slug && !!locationSlug,
+    staleTime: 1000 * 60 * 5,
+    retry: false,
   });
 }
 

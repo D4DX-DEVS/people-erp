@@ -12,7 +12,7 @@ const applicationPdfService = require('../services/applicationPdfService');
 const { calculateApplicationScore } = require('../utils/scoringEngine');
 const { applyAutoSums } = require('../utils/autoSum');
 const { getFilterableFields, getQuestionFields } = require('../utils/formDataFilter');
-const { buildApplicationQueryFilter } = require('../utils/applicationQueryFilter');
+const { buildApplicationQueryFilter, buildApplicationSort } = require('../utils/applicationQueryFilter');
 const { validationResult } = require('express-validator');
 const RBACMiddleware = require('../middleware/rbacMiddleware');
 const { buildFranchiseReadFilter, buildFranchiseMatchStage, getWriteFranchiseId } = require('../utils/franchiseFilterHelper');
@@ -96,8 +96,9 @@ const getApplications = async (req, res) => {
     console.log('🔍 Total applications in database:', totalApplicationsInDB);
     
     const applications = await Application.find(filter)
-      .select('-formData')
+      .select('-formData -workflowHistory.snapshot')
       .populate('beneficiary', 'name phone')
+      .populate('hold.heldBy', 'name')
       .populate('scheme', 'name code maxAmount distributionTimeline applicationSettings')
       .populate('project', 'name code')
       .populate('state', 'name code')
@@ -107,7 +108,7 @@ const getApplications = async (req, res) => {
       .populate('createdBy', 'name')
       .populate('reviewedBy', 'name')
       .populate('approvedBy', 'name')
-      .sort({ submittedAt: -1, createdAt: -1 })
+      .sort(buildApplicationSort(req.query))
       .skip(skip)
       .limit(parseInt(limit));
 
@@ -187,6 +188,8 @@ const getApplication = async (req, res) => {
       .populate('locationChangeHistory.changedBy', 'name role')
       .populate('applicationStages.attachments.uploadedBy', 'name role')
       .populate('createdBy', 'name')
+      .populate('hold.heldBy', 'name role')
+      .populate('hold.releasedBy', 'name role')
       .populate('reviewedBy', 'name')
       .populate('approvedBy', 'name');
 
@@ -268,6 +271,8 @@ const getApplication = async (req, res) => {
     const visibleRoles = stageVisibilityRoles[userRole];
 
     const applicationObj = application.toObject();
+    // Undo snapshots are internal (served by GET /applications/:id/undo)
+    applicationObj.workflowHistory = (applicationObj.workflowHistory || []).map(({ snapshot, ...entry }) => entry);
     if (visibleRoles) {
       applicationObj.applicationStages = (applicationObj.applicationStages || []).filter(stage => {
         const allowed = stage.allowedRoles || [];
@@ -1597,6 +1602,13 @@ const revertApplicationStage = async (req, res) => {
       });
     }
 
+    if (application.status === 'on_hold') {
+      return res.status(400).json({
+        success: false,
+        message: 'This application is on hold. Release the hold before forwarding it back.'
+      });
+    }
+
     // Find current stage (first non-completed/non-skipped stage, or last stage)
     const sortedStages = [...application.applicationStages].sort((a, b) => a.order - b.order);
     const currentStageIndex = sortedStages.findIndex(s => s.status === 'pending' || s.status === 'in_progress');
@@ -1802,6 +1814,13 @@ const updateApplicationStage = async (req, res) => {
       return res.status(403).json({
         success: false,
         message: 'You do not have access to this application'
+      });
+    }
+
+    if (application.status === 'on_hold') {
+      return res.status(400).json({
+        success: false,
+        message: 'This application is on hold. Release the hold before moving it through the workflow.'
       });
     }
 
@@ -2795,7 +2814,7 @@ const downloadBlankFormPdf = async (req, res) => {
 const getApplicationConsolidation = async (req, res) => {
   try {
     const { startDate, endDate, scheme, status } = req.query;
-    const { role, adminScope, isSuperAdmin } = getEffectiveUserForFilter(req);
+    const effectiveUser = getEffectiveUserForFilter(req);
 
     const franchiseFilter = buildFranchiseReadFilter(req);
 
@@ -2811,18 +2830,16 @@ const getApplicationConsolidation = async (req, res) => {
     const baseFilter = { ...franchiseFilter };
     if (Object.keys(dateFilter).length > 0) baseFilter.submittedAt = dateFilter;
 
-    // Location scoping
-    if (!isSuperAdmin && role !== 'state_admin') {
-      if (role === 'district_admin' && adminScope?.district) {
-        baseFilter.district = new mongoose.Types.ObjectId(adminScope.district);
-      } else if ((role === 'area_admin' || role === 'area_president') && adminScope?.area) {
-        baseFilter.area = new mongoose.Types.ObjectId(adminScope.area);
-      } else if (role === 'unit_admin' && adminScope?.unit) {
-        baseFilter.unit = new mongoose.Types.ObjectId(adminScope.unit);
-      }
+    if (scheme && mongoose.Types.ObjectId.isValid(scheme)) {
+      baseFilter.scheme = new mongoose.Types.ObjectId(scheme);
     }
 
-    if (scheme) baseFilter.scheme = new mongoose.Types.ObjectId(scheme);
+    // Same scope as the Applications list: region for district/area/unit
+    // admins, assignment for scheme/project coordinators (fail-closed when
+    // nothing is assigned). Merged so a ?scheme= narrows instead of widening.
+    if (!effectiveUser.isSuperAdmin) {
+      applyScopeFilter(baseFilter, getUserRegionalFilter(effectiveUser));
+    }
     // Exclude beneficiary drafts (unsubmitted) from authority-facing counts
     if (status && status !== 'draft') {
       baseFilter.status = status;
@@ -3604,6 +3621,9 @@ module.exports = {
   downloadApplicationPdf,
   downloadBlankFormPdf,
   getApplicationConsolidation,
+  getUserRegionalFilter,
+  hasAccessToApplication,
+  getEffectiveUserForFilter,
   getApplicationDuplicates,
   updateApplicationLocation,
   getApplicationReceipts,

@@ -24,6 +24,9 @@ export interface Donation {
   /** Donor PAN, collected for online gifts above ₹50,000. */
   panNumber?: string | null;
   isAnonymous: boolean;
+  /** Donor ticked "Keep my name private": hidden on the public site only. */
+  keepNamePrivate?: boolean;
+  donationNumber?: string;
   status: 'pending' | 'completed' | 'failed' | 'refunded' | 'cancelled';
   createdAt: string;
   updatedAt: string;

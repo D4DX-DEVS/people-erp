@@ -115,6 +115,11 @@ router.get('/',
  *       401:
  *         description: Authentication required
  */
+router.get('/:id/receipt',
+  RBACMiddleware.hasPermission('donors.read.regional'),
+  donationController.getDonationReceipt
+);
+
 router.get('/:id', 
   RBACMiddleware.hasPermission('donors.read.regional'),
   donationController.getDonation

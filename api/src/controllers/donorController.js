@@ -801,16 +801,31 @@ class DonorController {
         donorId = '',
         status = '',
         method = '',
-        startDate = '',
-        endDate = '',
         minAmount = '',
         maxAmount = '',
         sortBy = 'createdAt',
-        sortOrder = 'desc'
+        sortOrder = 'desc',
+        search = ''
       } = req.query;
+      // The Donation History page sends dateFrom/dateTo
+      const startDate = req.query.startDate || req.query.dateFrom || '';
+      const endDate = req.query.endDate || req.query.dateTo || '';
 
       // Build filter object
       const filter = {};
+
+      // Search by donor name / phone / email (named or online payer) or donation number
+      if (search && String(search).trim()) {
+        const rx = { $regex: String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+        const donors = await Donor.find({ ...buildFranchiseReadFilter(req), $or: [{ name: rx }, { phone: rx }, { email: rx }] }).select('_id').limit(500).lean();
+        filter.$or = [
+          { donationNumber: rx },
+          { 'anonymousDonor.name': rx },
+          { 'anonymousDonor.phone': rx },
+          { 'anonymousDonor.email': rx },
+          { donor: { $in: donors.map(d => d._id) } }
+        ];
+      }
       
       // Filter by donor ID if provided
       if (donorId && mongoose.Types.ObjectId.isValid(donorId)) {
@@ -892,22 +907,27 @@ class DonorController {
         // The ERP's Donation type (and its lists) read createdAt
         createdAt: donation.createdAt || donation.timeline?.createdAt,
         
-        // Donor information (handle anonymous donations)
+        // Donor information. This is the admin panel: always show who gave.
+        // "Keep my name private" (preferences.isAnonymous) only hides the name
+        // on the public website, so it is passed along as a flag instead.
         donor: donation.donor ? {
           id: donation.donor._id,
-          name: donation.preferences?.isAnonymous ? 'Anonymous' : donation.donor.name,
-          email: donation.preferences?.isAnonymous ? null : donation.donor.email,
-          phone: donation.preferences?.isAnonymous ? null : donation.donor.phone,
+          name: donation.donor.name,
+          email: donation.donor.email,
+          phone: donation.donor.phone,
           type: donation.donor.type,
           category: donation.donor.category,
           totalDonated: donation.donor.donationStats?.totalDonated || 0,
           donationCount: donation.donor.donationStats?.donationCount || 0
         } : {
-          name: donation.preferences?.isAnonymous ? 'Anonymous' : (donation.anonymousDonor?.name || 'Anonymous'),
-          email: donation.preferences?.isAnonymous ? null : donation.anonymousDonor?.email,
-          phone: donation.preferences?.isAnonymous ? null : donation.anonymousDonor?.phone,
+          id: null,
+          name: donation.anonymousDonor?.name || 'Anonymous',
+          email: donation.anonymousDonor?.email || null,
+          phone: donation.anonymousDonor?.phone || null,
           type: 'anonymous'
         },
+        keepNamePrivate: !!donation.preferences?.isAnonymous,
+        panNumber: donation.tax?.panNumber || null,
         
         // Project and scheme information
         project: donation.project ? {

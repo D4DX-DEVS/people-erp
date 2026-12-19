@@ -75,6 +75,7 @@ function buildRegionalFilter(req, Model) {
  * @param {string} options.populate[].path - Field to populate
  * @param {string} options.populate[].select - Fields to select
  * @param {Object} [options.defaultSort] - Default sort object, e.g. { createdAt: -1 }
+ * @param {Function} [options.sortBuilder] - (query) => sort object; overrides defaultSort
  * @param {number} [options.maxLimit=10000] - Maximum records to export
  * @param {string} options.filenamePrefix - Filename prefix for CSV download
  * @param {Function} [options.filterBuilder] - Build query from req.query: (query) => mongooseFilter
@@ -89,7 +90,8 @@ function createExportHandler(Model, options) {
     maxLimit = 10000,
     filenamePrefix = 'export',
     filterBuilder = null,
-    selectFields = null
+    selectFields = null,
+    sortBuilder = null
   } = options;
 
   return async (req, res) => {
@@ -130,7 +132,7 @@ function createExportHandler(Model, options) {
       }
 
       // Apply sort and limit
-      dbQuery = dbQuery.sort(defaultSort).limit(maxLimit).lean();
+      dbQuery = dbQuery.sort(sortBuilder ? sortBuilder(filters) : defaultSort).limit(maxLimit).lean();
 
       const data = await dbQuery;
 

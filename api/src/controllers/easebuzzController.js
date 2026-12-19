@@ -388,3 +388,93 @@ exports.getReceipt = async (req, res) => {
     return ResponseHelper.error(res, 'Failed to generate the receipt', 500);
   }
 };
+
+// Offline payment methods, spelled out for the receipt
+const METHOD_LABELS = {
+  online: 'Online', bank_transfer: 'Bank Transfer', cash: 'Cash', cheque: 'Cheque',
+  card: 'Card', upi: 'UPI', digital_wallet: 'Wallet',
+};
+
+/**
+ * PDF receipt for any completed donation, for admins re-issuing a receipt the
+ * donor missed at checkout. Online (Easebuzz) gifts produce exactly the
+ * receipt the donor could download; donations recorded in the ERP use the
+ * donor and payment details stored on the Donation.
+ * Returns { pdf, receiptNumber }, or null when the donation is not receiptable.
+ */
+exports.buildDonationReceipt = async (donation) => {
+  if (!donation || donation.status !== 'completed') return null;
+  const franchiseId = donation.franchise;
+  const receiptNumber = donation.donationNumber || String(donation._id);
+
+  const txn = await EasebuzzTransaction.findOne({ donation: donation._id, franchise: franchiseId, status: 'success' });
+  if (txn) {
+    const pdf = await receipts.generateDonationReceipt({
+      org: await receiptOrg(franchiseId),
+      receiptNumber,
+      date: donation.createdAt || txn.updatedAt,
+      amount: txn.amount,
+      donor: { ...txn.donor.toObject(), pan: maskPan(txn.donor.pan) },
+      payment: {
+        mode: PAYMENT_MODES[txn.mode] || txn.mode,
+        paymentId: txn.easepayid,
+        reference: txn.txnid,
+        bankRef: txn.bankRefNum,
+      },
+    });
+    return { pdf, receiptNumber };
+  }
+
+  // Recorded in the ERP: named donor, or the payer details on the donation
+  const donor = donation.donor && typeof donation.donor === 'object' && donation.donor.name ? donation.donor : null;
+  const payer = donation.anonymousDonor || {};
+  const pd = donation.paymentDetails || {};
+  const pan = donation.tax?.panNumber || donor?.taxDetails?.panNumber;
+  const paymentId = pd.online?.paymentId || pd.upi?.transactionId || pd.bankTransfer?.transactionId
+    || pd.card?.transactionId || pd.cheque?.chequeNumber || pd.cash?.receiptNumber;
+  const reference = pd.online?.transactionId || pd.bankTransfer?.utrNumber || donation.donationNumber;
+
+  const pdf = await receipts.generateDonationReceipt({
+    org: await receiptOrg(franchiseId),
+    receiptNumber,
+    date: donation.timeline?.completedAt || donation.createdAt,
+    amount: donation.amount,
+    donor: {
+      name: donor?.name || payer.name || 'Well-wisher',
+      phone: donor?.phone || payer.phone || '',
+      email: donor?.email || payer.email || '',
+      pan: maskPan(pan),
+    },
+    payment: {
+      mode: METHOD_LABELS[donation.method] || donation.method,
+      paymentId: paymentId || '-',
+      reference: reference || '-',
+      bankRef: pd.online?.orderId || pd.bankTransfer?.bankName || pd.cheque?.bankName || '-',
+    },
+  });
+  return { pdf, receiptNumber };
+};
+
+/**
+ * Gateway details of an online donation for the admin detail view
+ * (full PAN — admins only), or null for donations recorded in the ERP.
+ */
+exports.gatewayDetailsForDonation = async (donation) => {
+  const txn = await EasebuzzTransaction.findOne({ donation: donation._id, franchise: donation.franchise })
+    .select('txnid status mode easepayid bankRefNum donor sponsorNumber sponsorship returnUrl createdAt updatedAt')
+    .lean();
+  if (!txn) return null;
+  return {
+    gateway: 'easebuzz',
+    txnid: txn.txnid,
+    status: txn.status,
+    mode: PAYMENT_MODES[txn.mode] || txn.mode || null,
+    paymentId: txn.easepayid || null,
+    bankRef: txn.bankRefNum || null,
+    pan: txn.donor?.pan || null,
+    keepNamePrivate: !!txn.donor?.anonymous,
+    sponsorNumber: txn.sponsorship ? txn.sponsorNumber : null,
+    startedAt: txn.createdAt,
+    confirmedAt: txn.updatedAt,
+  };
+};

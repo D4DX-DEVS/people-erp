@@ -30,6 +30,7 @@ const {
   markFundDistributed
 } = require('../controllers/applicationController');
 const { authenticate, crossFranchiseResolver, authorize } = require('../middleware/auth');
+const { getUndoInfo, undoLastChange, holdApplication, releaseHold } = require('../controllers/applicationWorkflowController');
 const { syncApplicationStages } = require('../middleware/syncStages');
 const { uploadSingle } = require('../middleware/upload');
 const { createExportHandler } = require('../middleware/exportHandler');
@@ -114,7 +115,7 @@ router.get('/export',
 // Consolidation stats (must come before /:id routes)
 router.get('/consolidation',
   authenticate, crossFranchiseResolver,
-  authorize('super_admin', 'state_admin', 'district_admin', 'area_admin', 'unit_admin', 'area_president'),
+  authorize('super_admin', 'state_admin', 'district_admin', 'area_admin', 'unit_admin', 'area_president', 'project_coordinator', 'scheme_coordinator'),
   getApplicationConsolidation
 );
 
@@ -313,6 +314,32 @@ router.post('/:id/sync-status',
   authenticate, crossFranchiseResolver,
   authorize('super_admin', 'state_admin', 'district_admin', 'area_admin', 'unit_admin', 'area_president'),
   syncApplicationStatus
+);
+
+// Undo the last workflow change / withdraw a decision and reject (all admin roles;
+// scope + hierarchy are checked in the controller)
+const ADMIN_WORKFLOW_ROLES = ['super_admin', 'state_admin', 'district_admin', 'area_admin', 'unit_admin', 'area_president', 'project_coordinator', 'scheme_coordinator'];
+router.get('/:id/undo',
+  authenticate, crossFranchiseResolver,
+  authorize(...ADMIN_WORKFLOW_ROLES),
+  getUndoInfo
+);
+router.post('/:id/undo',
+  authenticate, crossFranchiseResolver,
+  authorize(...ADMIN_WORKFLOW_ROLES),
+  undoLastChange
+);
+
+// Hold an application with a reason / release it back to its previous status
+router.post('/:id/hold',
+  authenticate, crossFranchiseResolver,
+  authorize(...ADMIN_WORKFLOW_ROLES),
+  holdApplication
+);
+router.post('/:id/release-hold',
+  authenticate, crossFranchiseResolver,
+  authorize(...ADMIN_WORKFLOW_ROLES),
+  releaseHold
 );
 
 // Revert application to a previous stage

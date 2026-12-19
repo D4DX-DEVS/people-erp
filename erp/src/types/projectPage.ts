@@ -38,7 +38,60 @@ export interface ProjectLocationPoint {
   /** Kerala district the point falls in ("" outside Kerala). */
   district?: string;
   state?: string;
+  /** Optional public page for this place (photos, albums, news). */
+  page?: ProjectLocationPage;
 }
+
+/** A local news item written on a location page. */
+export interface ProjectLocationUpdate {
+  _id?: string;
+  title: string;
+  date?: string;
+  body?: string;
+  imageUrl?: string;
+  imageKey?: string;
+  link?: string;
+}
+
+/** Public page of one map location: /projects-hub/:slug/locations/:page.slug */
+export interface ProjectLocationPage {
+  enabled: boolean;
+  /** Set by the server from the name when empty; unique on the project page. */
+  slug?: string;
+  intro?: string;
+  coverImageUrl?: string;
+  coverImageKey?: string;
+  images?: Array<{ imageUrl: string; imageKey?: string; caption?: string }>;
+  /** Gallery albums shown on the page. */
+  galleryAlbums?: string[];
+  /** News & Events posts linked to the place. */
+  news?: string[];
+  updates?: ProjectLocationUpdate[];
+}
+
+export const emptyLocationPage = (): ProjectLocationPage => ({
+  enabled: true, intro: "", images: [], galleryAlbums: [], news: [], updates: [],
+});
+
+/** Public payload of a location page. */
+export interface PublicLocationDetail {
+  project: { _id: string; name: string; slug: string };
+  region: ProjectMapRegion;
+  accentColor?: string;
+  location: Omit<ProjectLocationPoint, "page"> & {
+    intro?: string;
+    coverImageUrl?: string;
+    images: Array<{ imageUrl: string; caption?: string }>;
+    updates: ProjectLocationUpdate[];
+  };
+  albums: Array<{ _id: string; title: string; coverImageUrl: string; imageCount: number }>;
+  news: Array<{ _id: string; title: string; description?: string; category?: string; imageUrl?: string; publishDate?: string }>;
+  otherLocations: Array<{ name: string; slug: string; district?: string; state?: string; coverImageUrl?: string }>;
+}
+
+/** Public URL of a location page, or null when the place has none. */
+export const locationPagePath = (projectSlug: string | undefined, p: ProjectLocationPoint) =>
+  projectSlug && p.page?.enabled && p.page.slug ? `/projects-hub/${projectSlug}/locations/${p.page.slug}` : null;
 
 export interface ProjectLocationMap {
   visible: boolean;

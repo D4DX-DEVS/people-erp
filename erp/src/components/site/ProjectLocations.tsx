@@ -1,10 +1,11 @@
 import { lazy, Suspense, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ChevronRight, Loader2 } from "lucide-react";
 import { SectionHeading } from "@/components/site/PageSections";
 import { cn } from "@/lib/utils";
 import { colorValue, iconBadgeStyle } from "@/lib/siteColors";
 import { MAP_REGIONS, areaOf, pointInRegion } from "@/lib/geoBoundaries";
-import type { ProjectLocationMap, ProjectLocationPoint } from "@/types/projectPage";
+import { locationPagePath, type ProjectLocationMap, type ProjectLocationPoint } from "@/types/projectPage";
 
 const LocationMap = lazy(() => import("./LocationMap"));
 
@@ -13,9 +14,10 @@ const LocationMap = lazy(() => import("./LocationMap"));
  * the project's places pinned and their districts/states highlighted, and the
  * places listed beside it grouped by district/state. Pin numbers match the list.
  */
-export function ProjectLocations({ map, accentColor }: { map?: ProjectLocationMap; accentColor?: string }) {
+export function ProjectLocations({ map, accentColor, projectSlug }: { map?: ProjectLocationMap; accentColor?: string; projectSlug?: string }) {
   const [active, setActive] = useState<number | null>(null);
   const mapBox = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
 
   const region = map?.region || "kerala";
   const points = (map?.points || []).filter((p) => pointInRegion(region, p));
@@ -30,6 +32,7 @@ export function ProjectLocations({ map, accentColor }: { map?: ProjectLocationMa
   const ordered = [...groups].sort(([a], [b]) => (a === "Other" ? 1 : b === "Other" ? -1 : a.localeCompare(b)));
   const areaCount = ordered.filter(([k]) => k !== "Other").length;
   const accent = accentColor ? colorValue(accentColor) : undefined;
+  const links = points.map((p) => locationPagePath(projectSlug, p));
 
   const select = (i: number) => {
     setActive(i);
@@ -61,7 +64,15 @@ export function ProjectLocations({ map, accentColor }: { map?: ProjectLocationMa
                 </div>
               }
             >
-              <LocationMap region={region} points={points} accent={accent} activeIndex={active} onSelect={setActive} />
+              <LocationMap
+                region={region}
+                points={points}
+                accent={accent}
+                activeIndex={active}
+                onSelect={setActive}
+                detailLinks={links}
+                onOpenDetail={(href) => navigate(href)}
+              />
             </Suspense>
           </div>
 
@@ -107,6 +118,15 @@ export function ProjectLocations({ map, accentColor }: { map?: ProjectLocationMa
                             )}
                           </span>
                         </button>
+                        {links[i] && (
+                          <Link
+                            to={links[i]!}
+                            className="ml-11 inline-flex items-center text-xs font-semibold text-primary hover:underline"
+                            style={accent ? { color: accent } : undefined}
+                          >
+                            Photos &amp; news <ChevronRight className="h-3 w-3" />
+                          </Link>
+                        )}
                       </li>
                     ))}
                   </ul>
