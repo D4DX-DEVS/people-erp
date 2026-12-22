@@ -185,8 +185,11 @@ export default function EventRegisterPage() {
                         {errors.email && <p data-reg-error="true" className="text-xs font-medium text-destructive">{errors.email}</p>}
                       </div>
                     )}
-                    {/* Honeypot: hidden from people, filled by bots */}
-                    <input type="text" name="website" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" aria-hidden="true" />
+                    {/* Honeypot: hidden from people, filled by bots. Its name means nothing to
+                        browser autofill or password managers (it used to be "website", which
+                        they filled, so real people were turned away), and the data- attributes
+                        tell password managers to leave it alone. */}
+                    <input type="text" name="hp_reg_check" tabIndex={-1} autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="absolute -left-[9999px] h-0 w-0 opacity-0" aria-hidden="true" />
                   </section>
 
                   <RegistrationFields

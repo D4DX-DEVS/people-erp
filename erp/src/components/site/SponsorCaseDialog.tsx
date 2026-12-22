@@ -425,12 +425,18 @@ export function SponsorCaseDialog({ open, onOpenChange, row, columns, onSponsore
                 />
               </Field>
 
-              {/* Honeypot: hidden from people and screen readers; bots fill it. */}
+              {/* Honeypot: hidden from people and screen readers; bots fill it. Its name
+                  means nothing to browser autofill or password managers (as "website" they
+                  filled it and real people were turned away). */}
               <input
                 type="text"
-                name="website"
+                name="hp_sponsor_check"
                 tabIndex={-1}
                 autoComplete="off"
+                data-lpignore="true"
+                data-1p-ignore="true"
+                data-bwignore="true"
+                data-form-type="other"
                 aria-hidden="true"
                 value={trap}
                 onChange={(e) => setTrap(e.target.value)}
