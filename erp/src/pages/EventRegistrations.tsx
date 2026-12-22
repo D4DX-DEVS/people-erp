@@ -19,7 +19,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useRBAC } from "@/hooks/useRBAC";
 import { eventRegistrations, type AdminRegistrationForm, type RegistrationEventOption, type RegistrationFormState } from "@/lib/api";
-import { STATE_META, formatWhen, registerPath } from "@/lib/registrationForm";
+import { STATE_META, formatEventDates, formatWhen, registerPath } from "@/lib/registrationForm";
 import { cn } from "@/lib/utils";
 
 const NO_COPY = "__none__";
@@ -67,7 +67,7 @@ export default function EventRegistrations() {
     }
   }, [toast]);
 
-  // Arriving from News & Events (?event=<id>): open that event's form, or offer to make one
+  // Arriving from Events (?event=<id>): open that event's form, or offer to make one
   useEffect(() => {
     load().then((list) => {
       const eventId = searchParams.get("event");
@@ -157,7 +157,7 @@ export default function EventRegistrations() {
         <div>
           <h1 className="text-lg font-bold">Event Registrations</h1>
           <p className="text-sm text-muted-foreground">
-            Registration forms for events in News &amp; Events — build the form, share the link and manage who registered
+            Registration forms for your events — build the form, share the link and manage who registered
           </p>
         </div>
         {canWrite && (
@@ -205,7 +205,7 @@ export default function EventRegistrations() {
           ) : shown.length === 0 ? (
             <div className="py-16 text-center text-sm text-muted-foreground">
               {forms.length === 0
-                ? "No registration forms yet. Create one for an event from News & Events."
+                ? "No registration forms yet. Create one for an event from Events."
                 : "No forms match these filters."}
             </div>
           ) : (
@@ -234,7 +234,7 @@ export default function EventRegistrations() {
                             <div className="min-w-0">
                               <p className={cn("truncate font-medium", !f.event && "text-muted-foreground")}>{formTitle(f)}</p>
                               <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
-                                {f.eventDate && <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" />{formatWhen(f.eventDate)}</span>}
+                                {f.eventDate && <span className="inline-flex items-center gap-1"><CalendarDays className="h-3 w-3" />{formatEventDates(f.eventDate, f.eventEndDate)}</span>}
                                 {f.venue && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{f.venue}</span>}
                               </p>
                             </div>
@@ -288,7 +288,7 @@ export default function EventRegistrations() {
           <DialogHeader>
             <DialogTitle>New registration form</DialogTitle>
             <DialogDescription>
-              Pick the event people register for. Events are added under News &amp; Events with the category “Event”.
+              Pick the event people register for. Events are added under Website Management → Events.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">

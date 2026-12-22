@@ -3,7 +3,7 @@ const franchisePlugin = require('../utils/franchisePlugin');
 const { FIELD_TYPES } = require('../utils/registrationForm');
 
 /**
- * Registration form of one event (a News & Events item with category "event"):
+ * Registration form of one event (an item in Events, category "event"):
  * its settings and the questions built in the admin form builder. Name and
  * mobile number are always asked and are not part of `pages`.
  */

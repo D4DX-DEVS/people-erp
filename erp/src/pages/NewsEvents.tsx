@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { website } from "@/lib/api";
 import { Loader2, Plus, Edit, Trash2, Image as ImageIcon, Eye, Calendar, CalendarDays, ClipboardList, MapPin } from "lucide-react";
 import { useRBAC } from "@/hooks/useRBAC";
-import { formatWhen, fromLocalInput, toLocalInput } from "@/lib/registrationForm";
+import { formatEventDates, fromLocalInput, toLocalInput } from "@/lib/registrationForm";
 
 interface NewsEvent {
   _id: string;
@@ -22,8 +22,9 @@ interface NewsEvent {
   category: string;
   imageUrl: string;
   publishDate: string;
-  /** Events only: when and where it takes place */
+  /** When and where it takes place; eventEndDate only for events over several days */
   eventDate?: string | null;
+  eventEndDate?: string | null;
   venue?: string;
   status: string;
   featured: boolean;
@@ -47,7 +48,6 @@ export default function NewsEvents() {
   
   // Filters
   const [statusFilter, setStatusFilter] = useState("all");
-  const [categoryFilter, setCategoryFilter] = useState("all");
   
   // Modal
   const [showModal, setShowModal] = useState(false);
@@ -57,24 +57,24 @@ export default function NewsEvents() {
   // Form
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [category, setCategory] = useState("news");
   const [status, setStatus] = useState("published");
   const [featured, setFeatured] = useState(false);
   const [eventDate, setEventDate] = useState("");
+  const [eventEndDate, setEventEndDate] = useState("");
   const [venue, setVenue] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
 
   useEffect(() => {
     loadNewsEvents();
-  }, [page, statusFilter, categoryFilter]);
+  }, [page, statusFilter]);
 
   const loadNewsEvents = async () => {
     try {
       setLoading(true);
-      const params: any = { page, limit: 10 };
+      // Events only: the module used to hold news, announcements and stories too
+      const params: any = { page, limit: 10, category: "event" };
       if (statusFilter !== "all") params.status = statusFilter;
-      if (categoryFilter !== "all") params.category = categoryFilter;
 
       const response = await website.getAllNews(params);
       
@@ -85,7 +85,7 @@ export default function NewsEvents() {
     } catch (error: any) {
       toast({
         title: "Error",
-        description: error.message || "Failed to load news/events",
+        description: error.message || "Failed to load events",
         variant: "destructive"
       });
     } finally {
@@ -131,10 +131,10 @@ export default function NewsEvents() {
     setEditingItem(null);
     setTitle("");
     setDescription("");
-    setCategory("news");
     setStatus("published");
     setFeatured(false);
     setEventDate("");
+    setEventEndDate("");
     setVenue("");
     setImageFile(null);
     setImagePreview("");
@@ -145,10 +145,10 @@ export default function NewsEvents() {
     setEditingItem(item);
     setTitle(item.title);
     setDescription(item.description);
-    setCategory(item.category);
     setStatus(item.status);
     setFeatured(item.featured);
     setEventDate(toLocalInput(item.eventDate));
+    setEventEndDate(toLocalInput(item.eventEndDate));
     setVenue(item.venue || "");
     setImageFile(null);
     setImagePreview(item.imageUrl);
@@ -175,18 +175,26 @@ export default function NewsEvents() {
         return;
       }
 
+      if (eventEndDate && !eventDate) {
+        toast({ title: "Error", description: "Set the start date as well as the end date", variant: "destructive" });
+        return;
+      }
+      if (eventDate && eventEndDate && eventEndDate < eventDate) {
+        toast({ title: "Error", description: "The event must end after it starts", variant: "destructive" });
+        return;
+      }
+
       setSubmitting(true);
 
       const formData = new FormData();
       formData.append('title', title);
       formData.append('description', description);
-      formData.append('category', category);
+      formData.append('category', 'event');
       formData.append('status', status);
       formData.append('featured', featured.toString());
-      if (category === 'event') {
-        formData.append('eventDate', fromLocalInput(eventDate) || '');
-        formData.append('venue', venue.trim());
-      }
+      formData.append('eventDate', fromLocalInput(eventDate) || '');
+      formData.append('eventEndDate', fromLocalInput(eventEndDate) || '');
+      formData.append('venue', venue.trim());
       
       if (imageFile) {
         formData.append('image', imageFile);
@@ -196,13 +204,13 @@ export default function NewsEvents() {
         await website.updateNews(editingItem._id, formData);
         toast({
           title: "Success",
-          description: "News/Event updated successfully"
+          description: "Event updated successfully"
         });
       } else {
         await website.createNews(formData);
         toast({
           title: "Success",
-          description: "News/Event created successfully"
+          description: "Event created successfully"
         });
       }
 
@@ -211,7 +219,7 @@ export default function NewsEvents() {
     } catch (error: any) {
       toast({
         title: "Error",
-        description: error.message || "Failed to save news/event",
+        description: error.message || "Failed to save the event",
         variant: "destructive"
       });
     } finally {
@@ -220,32 +228,22 @@ export default function NewsEvents() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this news/event?")) return;
+    if (!confirm("Delete this event? Its registration form and registrations are kept under Event Registrations.")) return;
 
     try {
       await website.deleteNews(id);
       toast({
         title: "Success",
-        description: "News/Event deleted successfully"
+        description: "Event deleted successfully"
       });
       loadNewsEvents();
     } catch (error: any) {
       toast({
         title: "Error",
-        description: error.message || "Failed to delete news/event",
+        description: error.message || "Failed to delete the event",
         variant: "destructive"
       });
     }
-  };
-
-  const getCategoryColor = (category: string) => {
-    const colors: Record<string, string> = {
-      news: "bg-blue-100 text-blue-800",
-      event: "bg-green-100 text-green-800",
-      announcement: "bg-yellow-100 text-yellow-800",
-      success_story: "bg-purple-100 text-purple-800"
-    };
-    return colors[category] || "bg-gray-100 text-gray-800";
   };
 
   const getStatusColor = (status: string) => {
@@ -262,13 +260,13 @@ export default function NewsEvents() {
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-lg font-bold">News & Events</h1>
-          <p className="text-muted-foreground">Manage news, events, and announcements</p>
+          <h1 className="text-lg font-bold">Events</h1>
+          <p className="text-muted-foreground">Events on the website — dates, venue and registration</p>
         </div>
         {canCreate && (
           <Button onClick={handleCreate}>
             <Plus className="mr-2 h-4 w-4" />
-            Add News/Event
+            Add Event
           </Button>
         )}
       </div>
@@ -290,25 +288,11 @@ export default function NewsEvents() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="w-48">
-              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Categories</SelectItem>
-                  <SelectItem value="news">News</SelectItem>
-                  <SelectItem value="event">Event</SelectItem>
-                  <SelectItem value="announcement">Announcement</SelectItem>
-                  <SelectItem value="success_story">Success Story</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* News/Events Grid */}
+      {/* Events Grid */}
       {loading ? (
         <div className="flex items-center justify-center min-h-[400px]">
           <Loader2 className="h-8 w-8 animate-spin" />
@@ -317,8 +301,8 @@ export default function NewsEvents() {
         <Card>
           <CardContent className="flex flex-col items-center justify-center min-h-[400px]">
             <ImageIcon className="h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="text-lg font-semibold mb-2">No news/events found</h3>
-            <p className="text-muted-foreground">Create your first news item to get started</p>
+            <h3 className="text-lg font-semibold mb-2">No events found</h3>
+            <p className="text-muted-foreground">Add your first event to get started</p>
           </CardContent>
         </Card>
       ) : (
@@ -339,17 +323,14 @@ export default function NewsEvents() {
               </div>
               <CardHeader>
                 <div className="flex gap-2 mb-2">
-                  <Badge className={getCategoryColor(item.category)}>
-                    {item.category.replace('_', ' ')}
-                  </Badge>
                   <Badge className={getStatusColor(item.status)}>
                     {item.status}
                   </Badge>
                 </div>
                 <CardTitle className="line-clamp-2">{item.title}</CardTitle>
-                {item.category === 'event' && (item.eventDate || item.venue) && (
+                {(item.eventDate || item.venue) && (
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-medium text-foreground/80">
-                    {item.eventDate && <span className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4" />{formatWhen(item.eventDate)}</span>}
+                    {item.eventDate && <span className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4" />{formatEventDates(item.eventDate, item.eventEndDate)}</span>}
                     {item.venue && <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="h-4 w-4 shrink-0" /><span className="truncate">{item.venue}</span></span>}
                   </div>
                 )}
@@ -369,17 +350,15 @@ export default function NewsEvents() {
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  {item.category === 'event' && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      title="Registration form and registrations for this event"
-                      onClick={() => navigate(`/event-registrations?event=${item._id}`)}
-                    >
-                      <ClipboardList className="h-4 w-4 mr-1" />
-                      Registration
-                    </Button>
-                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    title="Registration form and registrations for this event"
+                    onClick={() => navigate(`/event-registrations?event=${item._id}`)}
+                  >
+                    <ClipboardList className="h-4 w-4 mr-1" />
+                    Registration
+                  </Button>
                   {canEdit && (
                     <Button
                       variant="outline"
@@ -435,7 +414,7 @@ export default function NewsEvents() {
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {editingItem ? "Edit News/Event" : "Create News/Event"}
+              {editingItem ? "Edit Event" : "Add Event"}
             </DialogTitle>
           </DialogHeader>
 
@@ -461,18 +440,20 @@ export default function NewsEvents() {
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label>Category</Label>
-                <Select value={category} onValueChange={setCategory}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="news">News</SelectItem>
-                    <SelectItem value="event">Event</SelectItem>
-                    <SelectItem value="announcement">Announcement</SelectItem>
-                    <SelectItem value="success_story">Success Story</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label>Start date &amp; time</Label>
+                <Input type="datetime-local" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label>End date &amp; time <span className="font-normal text-muted-foreground">(optional)</span></Label>
+                <Input type="datetime-local" value={eventEndDate} min={eventDate || undefined} onChange={(e) => setEventEndDate(e.target.value)} />
+                <p className="text-xs text-muted-foreground">For events over several days. Leave empty for a one-day event.</p>
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Venue</Label>
+                <Input maxLength={300} value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="e.g. Town Hall, Kozhikode" />
               </div>
 
               <div className="space-y-2">
@@ -489,19 +470,6 @@ export default function NewsEvents() {
                 </Select>
               </div>
             </div>
-
-            {category === 'event' && (
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label>Event date &amp; time</Label>
-                  <Input type="datetime-local" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
-                </div>
-                <div className="space-y-2">
-                  <Label>Venue</Label>
-                  <Input maxLength={300} value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="e.g. Town Hall, Kozhikode" />
-                </div>
-              </div>
-            )}
 
             <div className="flex items-center gap-2">
               <input
@@ -533,7 +501,7 @@ export default function NewsEvents() {
                 </div>
               )}
               <p className="text-sm text-muted-foreground">
-                1200 × 675 px (16:9). Center-cropped to a band on news cards, shown in full on the news detail page.
+                1200 × 675 px (16:9). Center-cropped to a band on event cards, shown in full on the event page.
                 Max 5MB.
               </p>
             </div>

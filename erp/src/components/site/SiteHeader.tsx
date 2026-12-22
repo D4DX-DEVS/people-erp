@@ -216,7 +216,7 @@ export function SiteHeader({ navigation: navigationProp, preview = false }: Site
     for (const n of siteData?.news || []) {
       if (results.length >= 6) break;
       if (n.title?.toLowerCase().includes(q)) {
-        results.push({ id: n._id, label: n.title, type: "News", go: () => navigate(`/news/${n._id}`) });
+        results.push({ id: n._id, label: n.title, type: "Event", go: () => navigate(`/events/${n._id}`) });
       }
     }
     return results;
@@ -281,7 +281,7 @@ export function SiteHeader({ navigation: navigationProp, preview = false }: Site
         autoFocus
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
-        placeholder="Search projects, schemes, news…"
+        placeholder="Search projects, schemes, events…"
         className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
       {searchQuery.trim() && (

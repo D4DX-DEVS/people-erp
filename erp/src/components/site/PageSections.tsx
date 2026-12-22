@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Users, Sparkles, ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { Users, Sparkles, ChevronLeft, ChevronRight, Play, CalendarDays, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { RichContent } from "@/components/site/RichContent";
@@ -17,6 +16,7 @@ import { getYouTubeId, videoThumb } from "@/hooks/useSiteData";
 import { cn } from "@/lib/utils";
 import { resolveIcon } from "@/lib/siteIcons";
 import { iconBadgeStyle, colorValue, colorTint, isDarkColor } from "@/lib/siteColors";
+import { formatEventDates } from "@/lib/registrationForm";
 import type { PageSection, SectionItem } from "@/types/sitePage";
 
 /**
@@ -648,17 +648,19 @@ function ContentGrid({
       return (
         <div className={`grid gap-6 ${colsClass(columns)}`}>
           {items.map((n) => (
-            <Card key={n._id} className="group cursor-pointer overflow-hidden border-border/60 transition-shadow hover:shadow-xl" onClick={() => navigate(`/news/${n._id}`)}>
+            <Card key={n._id} className="group cursor-pointer overflow-hidden border-border/60 transition-shadow hover:shadow-xl" onClick={() => navigate(`/events/${n._id}`)}>
               {n.imageUrl ? (
                 <img src={n.imageUrl} alt={n.title} className="h-44 w-full object-cover transition-transform group-hover:scale-105" />
               ) : (
                 <div className="flex h-44 items-center justify-center bg-gradient-hero"><Sparkles className="h-12 w-12 text-primary-foreground/70" /></div>
               )}
               <CardContent className="space-y-2 p-6">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  {n.category && <Badge variant="outline" className="capitalize">{n.category.replace(/_/g, " ")}</Badge>}
-                  {n.publishDate && <span>{new Date(n.publishDate).toLocaleDateString()}</span>}
-                </div>
+                {(n.eventDate || n.venue) && (
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-medium text-foreground/80">
+                    {n.eventDate && <span className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4 text-primary" />{formatEventDates(n.eventDate, n.eventEndDate)}</span>}
+                    {n.venue && <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="h-4 w-4 shrink-0 text-primary" /><span className="line-clamp-1">{n.venue}</span></span>}
+                  </div>
+                )}
                 <h3 className="text-lg font-semibold">{n.title}</h3>
                 {n.description && <p className="line-clamp-3 text-sm text-muted-foreground">{n.description}</p>}
               </CardContent>

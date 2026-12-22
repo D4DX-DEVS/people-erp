@@ -19,7 +19,7 @@ import {
 
 const MAX_UPDATES = 30;
 
-// Published News & Events posts, fetched once per session for the picker.
+// Published events, fetched once per session for the picker.
 let newsOptionsCache: Promise<ChecklistOption[]> | null = null;
 function loadNewsOptions(): Promise<ChecklistOption[]> {
   if (!newsOptionsCache) {
@@ -39,7 +39,7 @@ const toDateInput = (d?: string) => (d ? new Date(d).toISOString().slice(0, 10) 
 
 /**
  * Admin dialog on the project page builder's map card: the public page of one
- * location — intro, cover, photos / Gallery albums, linked News & Events posts
+ * location — intro, cover, photos / Gallery albums, linked events
  * and updates written for the place. Changes go back into the map's point and
  * are saved with the project page.
  */
@@ -153,7 +153,7 @@ export function LocationPageEditor({
           </div>
 
           <div className="space-y-2">
-            <Label className="text-sm font-semibold">News &amp; Events posts about this place</Label>
+            <Label className="text-sm font-semibold">Events about this place</Label>
             <ChecklistPicker
               options={newsOptions}
               value={draft.news || []}
@@ -161,7 +161,7 @@ export function LocationPageEditor({
               disabled={disabled}
               loading={newsLoading}
               searchPlaceholder="Search published news…"
-              emptyText="No published News & Events posts yet."
+              emptyText="No published events yet."
             />
           </div>
 

@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   eventRegistrations, type AdminRegistrationForm, type ApplicationQuestionField, type CollectEmail, type RegistrationFormSettings,
 } from "@/lib/api";
-import { formatWhen, fromLocalInput, registerPath, toLocalInput } from "@/lib/registrationForm";
+import { formatEventDates, fromLocalInput, registerPath, toLocalInput } from "@/lib/registrationForm";
 
 type Draft = Omit<RegistrationFormSettings, "opensAt" | "closesAt"> & {
   opensAt: string;
@@ -122,7 +122,7 @@ export function RegistrationSettings({ form, canWrite, onSaved, onDirtyChange }:
           <CardContent className="space-y-4">
             <SwitchRow id="reg-enabled" label="Accept registrations" hint="Off: the form and its Register buttons are hidden." checked={draft.enabled} disabled={disabled} onChange={(enabled) => set({ enabled })} />
             {form.event && form.event.status !== "published" && (
-              <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-800">The event is not published in News &amp; Events, so the form is hidden until it is.</p>
+              <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-800">The event is not published in Events, so the form is hidden until it is.</p>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
@@ -178,10 +178,10 @@ export function RegistrationSettings({ form, canWrite, onSaved, onDirtyChange }:
             <div className="rounded-lg border bg-muted/30 p-3">
               <p className="text-xs font-medium">Event date &amp; venue</p>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                {[formatWhen(form.eventDate), form.venue].filter(Boolean).join(" · ") || "Not set yet"}
+                {[formatEventDates(form.eventDate, form.eventEndDate), form.venue].filter(Boolean).join(" · ") || "Not set yet"}
               </p>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Taken from the event — change them in <Link to="/news-events" className="font-medium text-primary underline-offset-2 hover:underline">News &amp; Events</Link>.
+                Taken from the event — change them in <Link to="/news-events" className="font-medium text-primary underline-offset-2 hover:underline">Events</Link>.
               </p>
             </div>
             <div className="space-y-1.5">
@@ -209,7 +209,7 @@ export function RegistrationSettings({ form, canWrite, onSaved, onDirtyChange }:
               </div>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
-              <SwitchRow id="reg-event-page" label="Register button on the event page" hint="On the event's page under News & Events." checked={draft.showOnEventPage} disabled={disabled} onChange={(showOnEventPage) => set({ showOnEventPage })} />
+              <SwitchRow id="reg-event-page" label="Register button on the event page" hint="On the event's page and in the Events list on the website." checked={draft.showOnEventPage} disabled={disabled} onChange={(showOnEventPage) => set({ showOnEventPage })} />
               <SwitchRow
                 id="reg-home"
                 label="Show on the home page"

@@ -516,9 +516,9 @@ export const menuCategories: MenuCategory[] = [
       {
         to: "/news-events",
         icon: Newspaper,
-        label: "News & Events",
+        label: "Events",
         permissions: ["website.read", "news.read"],
-        keywords: ["news", "event", "announcement"],
+        keywords: ["events", "event", "news", "programme", "date", "venue"],
       },
       {
         to: "/event-registrations",

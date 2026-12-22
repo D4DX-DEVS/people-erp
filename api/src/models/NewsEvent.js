@@ -36,8 +36,14 @@ const newsEventSchema = new mongoose.Schema({
     default: Date.now
   },
 
-  // Events only: when and where it takes place (publishDate is when the post went up)
+  // Events only: when and where it takes place (publishDate is when the post went up).
+  // eventDate is the start; eventEndDate is set for events that run over several days.
   eventDate: {
+    type: Date,
+    default: null
+  },
+
+  eventEndDate: {
     type: Date,
     default: null
   },

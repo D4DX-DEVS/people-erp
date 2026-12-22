@@ -11,7 +11,7 @@ import { RegistrationSettings } from "@/components/registrations/RegistrationSet
 import { useToast } from "@/hooks/use-toast";
 import { useRBAC } from "@/hooks/useRBAC";
 import { eventRegistrations, type AdminRegistrationForm, type ApplicationQuestionField, type RegistrationCounts } from "@/lib/api";
-import { STATE_META, formatWhen, registerPath } from "@/lib/registrationForm";
+import { STATE_META, formatEventDates, registerPath } from "@/lib/registrationForm";
 
 const TABS = ["registrations", "form", "settings"] as const;
 type Tab = typeof TABS[number];
@@ -108,10 +108,10 @@ export default function EventRegistrationManage() {
                 <Badge variant="outline" className={STATE_META[form.state].className}>{STATE_META[form.state].label}</Badge>
               </div>
               <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                {form.eventDate && <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{formatWhen(form.eventDate)}</span>}
+                {form.eventDate && <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{formatEventDates(form.eventDate, form.eventEndDate)}</span>}
                 {form.venue && <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{form.venue}</span>}
                 {form.event ? (
-                  <Link to="/news-events" className="inline-flex items-center gap-1 hover:text-foreground"><Newspaper className="h-3.5 w-3.5" />News &amp; Events</Link>
+                  <Link to="/news-events" className="inline-flex items-center gap-1 hover:text-foreground"><Newspaper className="h-3.5 w-3.5" />Events</Link>
                 ) : (
                   <span className="text-destructive">The event was deleted — the form is no longer on the website.</span>
                 )}

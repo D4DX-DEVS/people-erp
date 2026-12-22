@@ -106,6 +106,28 @@ export function formatWhen(value?: string | null, withTime = true): string {
   });
 }
 
+/**
+ * An event's dates: "19 Feb 2027, 10:00 am" for a one-day event, a range such
+ * as "19 Feb, 10:00 am – 21 Feb 2027, 5:00 pm" when it runs over several days.
+ */
+export function formatEventDates(start?: string | null, end?: string | null): string {
+  const s = start ? new Date(start) : null;
+  if (!s || isNaN(s.getTime())) return "";
+  const e = end ? new Date(end) : null;
+  if (!e || isNaN(e.getTime()) || e.getTime() <= s.getTime()) return formatWhen(start);
+  if (s.toDateString() === e.toDateString()) {
+    return `${formatWhen(start)} – ${e.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`;
+  }
+  const from = s.toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    ...(s.getFullYear() !== e.getFullYear() && { year: "numeric" }),
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return `${from} – ${formatWhen(end)}`;
+}
+
 /** ISO → the value a datetime-local input takes, in the admin's own time zone. */
 export function toLocalInput(value?: string | null): string {
   if (!value) return "";

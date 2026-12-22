@@ -19,7 +19,7 @@ const isExternal = (url?: string) => /^https?:\/\//i.test(url || "");
 /**
  * Public page of one place on a project's "Where We Work" map:
  * /projects-hub/:slug/locations/:locationSlug — what the project does there,
- * where it is, its photos and Gallery albums, News & Events posts linked to
+ * where it is, its photos and Gallery albums, events linked to
  * it and the updates written for it.
  */
 export default function ProjectLocationPage() {
@@ -58,7 +58,7 @@ export default function ProjectLocationPage() {
     ? { type: "gallery", title: "Photos", icon: "camera", images: location.images, albums, accentColor, background: "default", order: 1 } as PageSection
     : null;
   const newsSection: PageSection | null = news.length
-    ? { type: "content", contentSource: "news", contentItems: news, title: "News & Events", icon: "calendar", columns: Math.min(3, news.length), accentColor, background: "muted", order: 2 } as PageSection
+    ? { type: "content", contentSource: "news", contentItems: news, title: "Events", icon: "calendar", columns: Math.min(3, news.length), accentColor, background: "muted", order: 2 } as PageSection
     : null;
 
   return (

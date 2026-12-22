@@ -1,16 +1,21 @@
 import { RichContent } from "@/components/site/RichContent";
 import { useEffect, useState } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { Link, Navigate, useParams, useNavigate } from "react-router-dom";
 import { CalendarDays, ClipboardList, MapPin, Sparkles, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { SiteShell, PageBody } from "@/components/site/SiteShell";
 import { SiteBreadcrumbs } from "@/components/site/SiteBreadcrumbs";
 import { eventRegistrations, website, type PublicRegistrationForm } from "@/lib/api";
-import { formatWhen, registerPath } from "@/lib/registrationForm";
+import { formatEventDates, formatWhen, registerPath } from "@/lib/registrationForm";
 
-/** How many other stories the sidebar shows. */
+/** How many other events the sidebar shows. */
 const SIDEBAR_COUNT = 6;
+
+/** /news/:id from before News & Events became Events → /events/:id */
+export function OldNewsRedirect() {
+  const { id } = useParams();
+  return <Navigate to={`/events/${id}`} replace />;
+}
 
 export default function NewsDetailPage() {
   const { id } = useParams();
@@ -27,11 +32,11 @@ export default function NewsDetailPage() {
     setNotFound(false);
     (async () => {
       try {
-        // One extra, because the story being read is almost always in the
-        // first page of results and gets filtered out below.
+        // One extra, because the event being read is often in the first page
+        // of results and gets filtered out below.
         const [res, listRes]: any = await Promise.all([
           website.getPublicNewsById(id as string),
-          website.getPublicNews({ page: 1, limit: SIDEBAR_COUNT + 1 }).catch(() => null),
+          website.getPublicNews({ page: 1, limit: SIDEBAR_COUNT + 1, when: "upcoming" }).catch(() => null),
         ]);
         if (!mounted) return;
         // ResponseHelper wraps the payload: data = { newsEvent }
@@ -68,7 +73,7 @@ export default function NewsDetailPage() {
   return (
     <SiteShell loading={loading}>
       <SiteBreadcrumbs
-        items={[{ label: "News & Events", href: "/news" }, { label: item?.title || "Article" }]}
+        items={[{ label: "Events", href: "/events" }, { label: item?.title || "Event" }]}
       />
       <PageBody>
         {/* minmax(0,1fr) rather than 1fr: a grid track is sized from its
@@ -76,27 +81,23 @@ export default function NewsDetailPage() {
             article would otherwise push the sidebar off the card. */}
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-10">
           <div className="min-w-0">
-            <Button variant="ghost" className="mb-4" onClick={() => navigate("/news")}>
-              ← All news
+            <Button variant="ghost" className="mb-4" onClick={() => navigate("/events")}>
+              ← All events
             </Button>
 
             {notFound || !item ? (
               <div className="py-20 text-center">
-                <p className="mb-4 text-muted-foreground">This news item could not be found.</p>
-                <Button variant="outline" className="rounded-full" onClick={() => navigate("/news")}>
-                  Back to News
+                <p className="mb-4 text-muted-foreground">This event could not be found.</p>
+                <Button variant="outline" className="rounded-full" onClick={() => navigate("/events")}>
+                  Back to Events
                 </Button>
               </div>
             ) : (
               <article>
-                <div className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
-                  {item.category && <Badge variant="secondary" className="capitalize">{item.category.replace(/_/g, " ")}</Badge>}
-                  {item.publishDate && <span>{new Date(item.publishDate).toLocaleDateString()}</span>}
-                </div>
                 <h1 className="text-3xl font-bold md:text-4xl">{item.title}</h1>
-                {item.category === "event" && (item.eventDate || item.venue) && (
+                {(item.eventDate || item.venue) && (
                   <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 font-medium text-foreground/80">
-                    {item.eventDate && <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4 text-primary" />{formatWhen(item.eventDate)}</span>}
+                    {item.eventDate && <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4 text-primary" />{formatEventDates(item.eventDate, item.eventEndDate)}</span>}
                     {item.venue && <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4 text-primary" />{item.venue}</span>}
                   </div>
                 )}
@@ -146,13 +147,13 @@ export default function NewsDetailPage() {
             // rather than beside it.
             <aside className="min-w-0 border-t border-border/60 pt-8 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                More news
+                Upcoming events
               </h2>
               <ul className="mt-4 space-y-1">
                 {others.map((n) => (
                   <li key={n._id}>
                     <Link
-                      to={`/news/${n._id}`}
+                      to={`/events/${n._id}`}
                       className="group flex gap-3 rounded-xl p-2 transition-colors hover:bg-muted/60"
                     >
                       <div className="h-16 w-20 shrink-0 overflow-hidden rounded-lg bg-muted">

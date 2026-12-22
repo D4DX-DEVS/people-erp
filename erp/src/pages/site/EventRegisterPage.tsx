@@ -8,7 +8,7 @@ import { SiteShell, PageBody } from "@/components/site/SiteShell";
 import { SiteBreadcrumbs } from "@/components/site/SiteBreadcrumbs";
 import { RegistrationFields } from "@/components/registrations/RegistrationFields";
 import { eventRegistrations, type PublicRegistrationForm, type RegistrationResult } from "@/lib/api";
-import { checkAnswers, formatWhen } from "@/lib/registrationForm";
+import { checkAnswers, formatEventDates, formatWhen } from "@/lib/registrationForm";
 import { cn } from "@/lib/utils";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -103,8 +103,8 @@ export default function EventRegisterPage() {
     <SiteShell loading={loading}>
       <SiteBreadcrumbs
         items={[
-          { label: "News & Events", href: "/news" },
-          ...(form ? [{ label: form.event.title, href: `/news/${form.event._id}` }] : []),
+          { label: "Events", href: "/events" },
+          ...(form ? [{ label: form.event.title, href: `/events/${form.event._id}` }] : []),
           { label: "Register" },
         ]}
       />
@@ -114,7 +114,7 @@ export default function EventRegisterPage() {
             <div className="py-16 text-center">
               <CircleAlert className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
               <p className="mb-4 text-muted-foreground">This registration form is not available.</p>
-              <Button variant="outline" className="rounded-full" asChild><Link to="/news">See News &amp; Events</Link></Button>
+              <Button variant="outline" className="rounded-full" asChild><Link to="/events">See all events</Link></Button>
             </div>
           ) : (
             <>
@@ -126,7 +126,7 @@ export default function EventRegisterPage() {
                   <p className="text-xs font-semibold uppercase tracking-wider text-primary">Event registration</p>
                   <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
                   <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
-                    {form.eventDate && <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4" />{formatWhen(form.eventDate)}</span>}
+                    {form.eventDate && <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4" />{formatEventDates(form.eventDate, form.eventEndDate)}</span>}
                     {form.venue && <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4" />{form.venue}</span>}
                     {form.state === "open" && form.seatsLeft !== null && (
                       <span className="inline-flex items-center gap-1.5"><Users className="h-4 w-4" />{form.seatsLeft} seat{form.seatsLeft === 1 ? "" : "s"} left</span>
@@ -149,7 +149,7 @@ export default function EventRegisterPage() {
                   {result.confirmationMessage && (
                     <p className="mx-auto mt-5 max-w-xl whitespace-pre-line text-sm text-emerald-950">{result.confirmationMessage}</p>
                   )}
-                  <Button variant="outline" className="mt-6 rounded-full" asChild><Link to={`/news/${form.event._id}`}>Back to the event</Link></Button>
+                  <Button variant="outline" className="mt-6 rounded-full" asChild><Link to={`/events/${form.event._id}`}>Back to the event</Link></Button>
                 </div>
               ) : form.state !== "open" ? (
                 <div className="rounded-2xl border bg-muted/40 p-8 text-center">

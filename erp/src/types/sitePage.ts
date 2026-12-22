@@ -184,7 +184,7 @@ export const BACKGROUND_LABELS: Record<SectionBackground, string> = {
 };
 
 export const CONTENT_SOURCE_LABELS: Record<Exclude<ContentSource, "">, string> = {
-  news: "News & Events",
+  news: "Events",
   blogs: "Blogs",
   gallery: "Gallery Albums",
   videos: "Videos",

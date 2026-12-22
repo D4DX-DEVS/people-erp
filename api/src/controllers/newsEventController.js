@@ -1,24 +1,71 @@
 const NewsEvent = require('../models/NewsEvent');
+const EventRegistrationForm = require('../models/EventRegistrationForm');
+const { formState } = require('../utils/registrationForm');
 const ResponseHelper = require('../utils/responseHelper');
 const { uploadToSpaces, deleteFromSpaces, extractKeyFromUrl } = require('../utils/s3Upload');
 const { buildFranchiseReadFilter, buildFranchiseMatchStage, getWriteFranchiseId } = require('../utils/franchiseFilterHelper');
 
-const NEWS_CATEGORIES = NewsEvent.schema.path('category').enumValues;
+/**
+ * Event dates and venue from a form post. Only events keep them, so any other
+ * category clears them. eventDate is the start; eventEndDate (optional) is
+ * the end of a multi-day event. A field left out of the post keeps its saved
+ * value (`current`); { error } when a date cannot be read or ends before it starts.
+ */
+function eventDetails(body, category, current = {}) {
+  if (category !== 'event') return { eventDate: null, eventEndDate: null, venue: '' };
+  const out = {};
+  for (const [key, name] of [['eventDate', 'Start date'], ['eventEndDate', 'End date']]) {
+    if (body[key] === undefined) continue;
+    const d = body[key] ? new Date(body[key]) : null;
+    if (d && isNaN(d.getTime())) return { error: `${name} is not a valid date` };
+    out[key] = d;
+  }
+  const start = 'eventDate' in out ? out.eventDate : current.eventDate;
+  const end = 'eventEndDate' in out ? out.eventEndDate : current.eventEndDate;
+  if (end && !start) return { error: 'Set the start date as well as the end date' };
+  if (start && end && end < start) return { error: 'The event must end after it starts' };
+  if (body.venue !== undefined) out.venue = String(body.venue).trim();
+  return out;
+}
+
+const startOfTodayIST = () => new Date(`${new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)}T00:00:00.000+05:30`);
 
 /**
- * Event date and venue from a form post. Only events keep them, so any other
- * category clears both. A field left out of the post keeps its saved value;
- * { error } when the date cannot be read.
+ * Upcoming = not over yet (its last day is today or later) or not dated yet;
+ * past = over. The last day is the end date of a multi-day event, else its start.
  */
-function eventDetails(body, category) {
-  if (category !== 'event') return { eventDate: null, venue: '' };
-  const out = {};
-  if (body.eventDate !== undefined) {
-    const d = body.eventDate ? new Date(body.eventDate) : null;
-    if (d && isNaN(d.getTime())) return { error: 'Event date is not a valid date' };
-    out.eventDate = d;
+function whenFilter(when) {
+  const today = startOfTodayIST();
+  if (when === 'upcoming') {
+    return { $or: [{ eventDate: null }, { eventEndDate: { $gte: today } }, { eventEndDate: null, eventDate: { $gte: today } }] };
   }
-  if (body.venue !== undefined) out.venue = String(body.venue).trim();
+  if (when === 'past') {
+    return { $or: [{ eventEndDate: { $lt: today } }, { eventEndDate: null, eventDate: { $lt: today } }] };
+  }
+  return null;
+}
+
+/**
+ * Registration state of each event that takes registrations on the website
+ * (form switched on, shown on the event page, not closed), keyed by event id.
+ */
+async function registrationSummaries(events, scope) {
+  if (events.length === 0) return new Map();
+  const byId = new Map(events.map(e => [String(e._id), e]));
+  const forms = await EventRegistrationForm.find({ ...scope, event: { $in: [...byId.keys()] }, enabled: true, showOnEventPage: { $ne: false } })
+    .select('event enabled opensAt closesAt capacity seatsTaken')
+    .lean();
+  const out = new Map();
+  for (const form of forms) {
+    const state = formState(form, undefined, byId.get(String(form.event)));
+    if (state === 'closed') continue;
+    out.set(String(form.event), {
+      state,
+      seatsLeft: form.capacity > 0 ? Math.max(0, form.capacity - (form.seatsTaken || 0)) : null,
+      opensAt: form.opensAt || null,
+      closesAt: form.closesAt || null
+    });
+  }
   return out;
 }
 
@@ -74,20 +121,38 @@ class NewsEventController {
       const page = Math.max(1, parseInt(req.query.page, 10) || 1);
       const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
       const skip = (page - 1) * limit;
-      const { category } = req.query;
+      const when = typeof req.query.when === 'string' ? req.query.when : '';
+      const scope = buildFranchiseReadFilter(req);
 
-      const query = { status: 'published', ...buildFranchiseReadFilter(req) };
-      if (typeof category === 'string' && NEWS_CATEGORIES.includes(category)) {
-        query.category = category;
+      // The website shows events only (the module used to hold news too)
+      const query = { status: 'published', category: 'event', ...scope };
+      const dates = whenFilter(when);
+      if (dates) Object.assign(query, dates);
+
+      const fields = '-createdBy -updatedBy -__v';
+      let newsEvents;
+      let total;
+      if (when === 'upcoming') {
+        // Soonest first, with events that have no date yet after the dated ones
+        // (a Mongo sort puts nulls first). There are only ever a handful.
+        const all = await NewsEvent.find(query).select(fields).sort({ eventDate: 1, publishDate: -1 }).limit(500).lean();
+        const ordered = [...all.filter(e => e.eventDate), ...all.filter(e => !e.eventDate)];
+        total = ordered.length;
+        newsEvents = ordered.slice(skip, skip + limit);
+      } else {
+        [newsEvents, total] = await Promise.all([
+          NewsEvent.find(query)
+            .select(fields)
+            .sort(when === 'past' ? { eventDate: -1 } : { publishDate: -1 })
+            .skip(skip)
+            .limit(limit)
+            .lean(),
+          NewsEvent.countDocuments(query)
+        ]);
       }
 
-      const newsEvents = await NewsEvent.find(query)
-        .select('-createdBy -updatedBy -__v')
-        .sort({ publishDate: -1 })
-        .skip(skip)
-        .limit(limit);
-
-      const total = await NewsEvent.countDocuments(query);
+      const registrations = await registrationSummaries(newsEvents, scope);
+      newsEvents = newsEvents.map(e => ({ ...e, registration: registrations.get(String(e._id)) || null }));
 
       return ResponseHelper.success(res, {
         newsEvents,
@@ -112,8 +177,8 @@ class NewsEventController {
     try {
       const { id } = req.params;
       
-      // Anonymous visitors may only see published items
-      const visibilityFilter = req.user ? {} : { status: 'published' };
+      // Anonymous visitors may only see published events
+      const visibilityFilter = req.user ? {} : { status: 'published', category: 'event' };
       const newsEvent = await NewsEvent.findOne({ _id: id, ...visibilityFilter, ...buildFranchiseReadFilter(req) })
         .populate('createdBy', 'name')
         .populate('updatedBy', 'name');
@@ -147,7 +212,8 @@ class NewsEventController {
         return ResponseHelper.error(res, 'Image is required', 400);
       }
 
-      const { error: eventError, ...eventFields } = eventDetails(req.body, category || 'news');
+      // Events only: the module used to hold news, announcements and stories too
+      const { error: eventError, ...eventFields } = eventDetails(req.body, category || 'event');
       if (eventError) return ResponseHelper.error(res, eventError, 400);
 
       // Upload image to Spaces
@@ -160,7 +226,7 @@ class NewsEventController {
       const newsEvent = await NewsEvent.create({
         title,
         description,
-        category: category || 'news',
+        category: category || 'event',
         status: status || 'published',
         featured: featured === 'true',
         publishDate: publishDate || Date.now(),
@@ -195,7 +261,7 @@ class NewsEventController {
         return ResponseHelper.error(res, 'News/Event not found', 404);
       }
 
-      const { error: eventError, ...eventFields } = eventDetails(req.body, category || newsEvent.category);
+      const { error: eventError, ...eventFields } = eventDetails(req.body, category || newsEvent.category, newsEvent);
       if (eventError) return ResponseHelper.error(res, eventError, 400);
 
       // Update image if new file uploaded

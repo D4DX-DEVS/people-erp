@@ -1,33 +1,44 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { CalendarDays, ChevronLeft, ChevronRight, Loader2, MapPin, Sparkles } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Loader2, MapPin, Sparkles, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilterChips } from "@/components/site/FilterChips";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { SiteShell, PageHero, PageBody } from "@/components/site/SiteShell";
 import { SiteBreadcrumbs } from "@/components/site/SiteBreadcrumbs";
 import { website } from "@/lib/api";
 import { stripHtml } from "@/lib/richText";
-import { formatWhen } from "@/lib/registrationForm";
+import { formatEventDates, formatWhen, registerPath } from "@/lib/registrationForm";
 
-const CATEGORIES = ["news", "event", "announcement", "success_story"];
+type When = "upcoming" | "past" | null;
 
-// Title-cased in the data rather than with a `capitalize` class: the overflow
-// options render in a portal, outside the row, so they would not inherit it.
-const categoryLabel = (c: string) => c.replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase());
-
-const FILTERS = [
+const FILTERS: Array<{ label: string; value: When }> = [
+  { label: "Upcoming", value: "upcoming" },
+  { label: "Past events", value: "past" },
   { label: "All", value: null },
-  ...CATEGORIES.map((c) => ({ label: categoryLabel(c), value: c })),
 ];
 
+const EMPTY_TEXT: Record<string, string> = {
+  upcoming: "No upcoming events right now.",
+  past: "No past events yet.",
+  all: "No events yet.",
+};
+
+/** Registration state the events list sends with each event that takes registrations. */
+interface EventRegistrationSummary {
+  state: "open" | "upcoming" | "full";
+  seatsLeft: number | null;
+  opensAt: string | null;
+  closesAt: string | null;
+}
+
+/** Public Events page (/events): upcoming events first, each with its Register button. */
 export default function NewsListPage() {
   const navigate = useNavigate();
   const [items, setItems] = useState<any[]>([]);
   const [pagination, setPagination] = useState<{ page: number; pages: number } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [category, setCategory] = useState<string | null>(null);
+  const [when, setWhen] = useState<When>("upcoming");
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -36,7 +47,7 @@ export default function NewsListPage() {
     (async () => {
       try {
         const params: any = { page, limit: 12 };
-        if (category) params.category = category;
+        if (when) params.when = when;
         const res: any = await website.getPublicNews(params);
         if (!mounted) return;
         if (res.success) {
@@ -49,57 +60,79 @@ export default function NewsListPage() {
       }
     })();
     return () => { mounted = false; };
-  }, [category, page]);
+  }, [when, page]);
+
+  const pick = (value: When) => { setWhen(value); setPage(1); };
 
   return (
     <SiteShell>
       <PageHero pageKey="news" />
-      <SiteBreadcrumbs items={[{ label: "News & Events" }]} />
+      <SiteBreadcrumbs items={[{ label: "Events" }]} />
 
       <PageBody>
-        <FilterChips
-          className="mb-10"
-          options={FILTERS}
-          value={category}
-          onChange={(v) => { setCategory(v); setPage(1); }}
-        />
+        <FilterChips className="mb-10" options={FILTERS} value={when} onChange={(v) => pick(v as When)} />
 
         {loading ? (
           <div className="flex h-64 items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
         ) : items.length === 0 ? (
-          <p className="py-20 text-center text-muted-foreground">No news yet.</p>
+          <div className="py-20 text-center">
+            <p className="text-muted-foreground">{EMPTY_TEXT[when || "all"]}</p>
+            {when === "upcoming" && (
+              <Button variant="outline" className="mt-4 rounded-full" onClick={() => pick("past")}>See past events</Button>
+            )}
+          </div>
         ) : (
           <>
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {items.map((n) => (
-                <Card
-                  key={n._id}
-                  className="group cursor-pointer overflow-hidden border-border/60 transition-shadow hover:shadow-xl"
-                  onClick={() => navigate(`/news/${n._id}`)}
-                >
-                  {n.imageUrl ? (
-                    <img src={n.imageUrl} alt={n.title} className="h-44 w-full object-cover transition-transform group-hover:scale-105" />
-                  ) : (
-                    <div className="flex h-44 items-center justify-center bg-gradient-hero"><Sparkles className="h-12 w-12 text-primary-foreground/70" /></div>
-                  )}
-                  <CardContent className="space-y-2 p-6">
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      {n.category && <Badge variant="outline" className="capitalize">{n.category.replace(/_/g, " ")}</Badge>}
-                      {n.publishDate && <span>{new Date(n.publishDate).toLocaleDateString()}</span>}
-                    </div>
-                    <h3 className="text-lg font-semibold">{n.title}</h3>
-                    {n.category === "event" && (n.eventDate || n.venue) && (
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-medium text-foreground/80">
-                        {n.eventDate && <span className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4 text-primary" />{formatWhen(n.eventDate)}</span>}
-                        {n.venue && <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="h-4 w-4 shrink-0 text-primary" /><span className="line-clamp-1">{n.venue}</span></span>}
-                      </div>
+              {items.map((n) => {
+                const reg: EventRegistrationSummary | null = n.registration || null;
+                return (
+                  <Card
+                    key={n._id}
+                    className="group flex cursor-pointer flex-col overflow-hidden border-border/60 transition-shadow hover:shadow-xl"
+                    onClick={() => navigate(`/events/${n._id}`)}
+                  >
+                    {n.imageUrl ? (
+                      <img src={n.imageUrl} alt={n.title} className="h-44 w-full object-cover transition-transform group-hover:scale-105" />
+                    ) : (
+                      <div className="flex h-44 items-center justify-center bg-gradient-hero"><Sparkles className="h-12 w-12 text-primary-foreground/70" /></div>
                     )}
-                    <p className="line-clamp-3 text-sm text-muted-foreground">{stripHtml(n.description)}</p>
-                  </CardContent>
-                </Card>
-              ))}
+                    <CardContent className="flex flex-1 flex-col gap-2 p-6">
+                      {(n.eventDate || n.venue) && (
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-medium text-foreground/80">
+                          {n.eventDate && <span className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4 text-primary" />{formatEventDates(n.eventDate, n.eventEndDate)}</span>}
+                          {n.venue && <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="h-4 w-4 shrink-0 text-primary" /><span className="line-clamp-1">{n.venue}</span></span>}
+                        </div>
+                      )}
+                      <h3 className="text-lg font-semibold">{n.title}</h3>
+                      <p className="line-clamp-3 text-sm text-muted-foreground">{stripHtml(n.description)}</p>
+
+                      {reg && (
+                        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4">
+                          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                            {reg.state === "open" && reg.seatsLeft !== null ? (
+                              <><Users className="h-3.5 w-3.5" />{reg.seatsLeft} seat{reg.seatsLeft === 1 ? "" : "s"} left</>
+                            ) : reg.state === "upcoming" ? (
+                              <><ClipboardList className="h-3.5 w-3.5" />{reg.opensAt ? `Registration opens ${formatWhen(reg.opensAt)}` : "Registration opens soon"}</>
+                            ) : reg.state === "full" ? (
+                              <><ClipboardList className="h-3.5 w-3.5" />Registration is full</>
+                            ) : (
+                              <><ClipboardList className="h-3.5 w-3.5" />Registration is open</>
+                            )}
+                          </span>
+                          {reg.state === "open" && (
+                            <Button size="sm" className="rounded-full px-5" asChild>
+                              <Link to={registerPath(n._id)} onClick={(e) => e.stopPropagation()}>Register</Link>
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
 
             {pagination && pagination.pages > 1 && (

@@ -309,8 +309,8 @@ exports.getPublicLocation = async (req, res) => {
     const [albums, news] = await Promise.all([
       resolveGalleryAlbums(lp.galleryAlbums, scope),
       (lp.news || []).length
-        ? NewsEvent.find({ _id: { $in: lp.news }, status: 'published', ...scope })
-          .select('title description category imageUrl publishDate')
+        ? NewsEvent.find({ _id: { $in: lp.news }, status: 'published', category: 'event', ...scope })
+          .select('title description category imageUrl publishDate eventDate eventEndDate venue')
           .lean()
         : []
     ]);

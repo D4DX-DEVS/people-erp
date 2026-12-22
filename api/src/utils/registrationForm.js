@@ -34,7 +34,11 @@ const optionsOf = (field) => {
 /** Mobile numbers: digits with an optional leading +, 10–15 digits after removing spaces and dashes. */
 function normalizePhone(raw) {
   const text = String(raw ?? '').replace(/[\s\-().]/g, '');
-  return /^\+?\d{10,15}$/.test(text) ? text : null;
+  if (!/^\+?\d{10,15}$/.test(text)) return null;
+  // Indian mobiles are kept as their 10 digits, so "+91 98470 12345",
+  // "919847012345" and "09847012345" are one person to the duplicate check.
+  const indian = text.match(/^(?:\+?91|0)([6-9]\d{9})$/);
+  return indian ? indian[1] : text;
 }
 
 /** Keep only what the public form can render; ids stay as the builder set them. */
@@ -263,11 +267,32 @@ function registrationQuestions(form) {
   return out;
 }
 
-/** 'open' | 'upcoming' | 'closed' | 'full' */
-function formState(form, now = new Date()) {
+/**
+ * End of the event's last day, India time (the end date of a multi-day event,
+ * else its start date); null when the event has no date.
+ */
+function eventOverAt(event) {
+  const last = event && (event.eventEndDate || event.eventDate);
+  if (!last) return null;
+  const t = new Date(last).getTime();
+  if (isNaN(t)) return null;
+  const day = new Date(t + 330 * 60000).toISOString().slice(0, 10);
+  return new Date(`${day}T23:59:59.999+05:30`);
+}
+
+/**
+ * 'open' | 'upcoming' | 'closed' | 'full'. Without its own closing time a
+ * form closes once the event is over; a closing time the admin set wins.
+ */
+function formState(form, now = new Date(), event = null) {
   if (!form || !form.enabled) return 'closed';
   if (form.opensAt && now < new Date(form.opensAt)) return 'upcoming';
-  if (form.closesAt && now > new Date(form.closesAt)) return 'closed';
+  if (form.closesAt) {
+    if (now > new Date(form.closesAt)) return 'closed';
+  } else {
+    const over = eventOverAt(event);
+    if (over && now > over) return 'closed';
+  }
   if (form.capacity > 0 && (form.seatsTaken || 0) >= form.capacity) return 'full';
   return 'open';
 }
@@ -291,6 +316,7 @@ module.exports = {
   validateSubmission,
   normalizePhone,
   formState,
+  eventOverAt,
   displayAnswer,
   optionsOf
 };

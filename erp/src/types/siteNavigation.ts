@@ -79,7 +79,7 @@ export const DESTINATION_GROUPS: Array<{ label: string; options: NavDestination[
     options: [
       { value: "/donate", kind: "builtin", label: "Donation page (online payment & campaign progress)", short: "Donate" },
       { value: "/projects-hub", kind: "builtin", label: "All projects", short: "Projects" },
-      { value: "/news", kind: "builtin", label: "News & events", short: "News" },
+      { value: "/events", kind: "builtin", label: "Events (with registration)", short: "Events" },
       { value: "/gallery", kind: "builtin", label: "Photo gallery", short: "Gallery" },
       { value: "/videos", kind: "builtin", label: "Videos", short: "Videos" },
       { value: "/blogs", kind: "builtin", label: "Blog", short: "Blog" },
@@ -152,6 +152,7 @@ export function buildDefaultNavigation(pages: NavPage[] = []): NavigationSetting
     {
       type: "dropdown", label: "Media", kind: "custom", target: "", visible: true,
       children: [
+        { label: "Events", kind: "builtin", target: "/events", visible: true },
         { label: "Blog", kind: "builtin", target: "/blogs", visible: true },
         { label: "Media coverage", kind: "builtin", target: "/media", visible: true },
       ],
