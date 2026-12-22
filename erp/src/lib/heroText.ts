@@ -53,7 +53,7 @@ const WEIGHTS: Record<string, number> = { normal: 400, medium: 500, semibold: 60
 export const HERO_PAGES = [
   { key: "projects", label: "Projects", path: "/projects-hub", title: "Our Projects", subtitle: "Initiatives transforming lives in our communities." },
   { key: "schemes", label: "Schemes", path: "/schemes", title: "Schemes & Programs", subtitle: "Focused initiatives for a stronger, self-reliant community." },
-  { key: "news", label: "News & Events", path: "/news", title: "News & Events", subtitle: "Latest happenings and announcements." },
+  { key: "news", label: "Events", path: "/events", title: "Events", subtitle: "Upcoming programmes and how to take part." },
   { key: "blogs", label: "Blog", path: "/blogs", title: "From our Blog", subtitle: "Perspectives, insights and stories." },
   { key: "gallery", label: "Gallery", path: "/gallery", title: "Gallery", subtitle: "Glimpses from our work on the ground." },
   { key: "videos", label: "Videos", path: "/videos", title: "Videos", subtitle: "Stories of change in motion." },

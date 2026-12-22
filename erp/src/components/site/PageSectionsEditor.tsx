@@ -528,7 +528,7 @@ function SectionCard({
               </div>
               <p className="text-xs text-muted-foreground">
                 Latest published items are pulled automatically on the live page. Their images come from the source
-                module (News &amp; Events, Blogs, Gallery…) — upload them there at the size that module recommends.
+                module (Events, Blogs, Gallery…) — upload them there at the size that module recommends.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>

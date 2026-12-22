@@ -4,7 +4,7 @@ const controller = require('../controllers/eventRegistrationController');
 const { authenticate, crossFranchiseResolver } = require('../middleware/auth');
 const { hasAnyPermission } = require('../middleware/rbacMiddleware');
 
-// Registration management sits with News & Events, so it uses the same permissions.
+// Registration management sits with Events, so it uses the same permissions.
 const canRead = hasAnyPermission(['website.read', 'news.read']);
 const canWrite = hasAnyPermission(['website.write', 'news.write']);
 const canDelete = hasAnyPermission(['website.delete', 'news.delete']);

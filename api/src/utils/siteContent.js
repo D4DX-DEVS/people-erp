@@ -90,8 +90,9 @@ async function resolveContentSource(source, limit, scope) {
   const lim = Math.min(Math.max(parseInt(limit) || 6, 1), 24);
   switch (source) {
     case 'news':
-      return NewsEvent.find({ status: 'published', ...scope }).sort({ publishDate: -1, createdAt: -1 }).limit(lim)
-        .select('title description category imageUrl publishDate').lean();
+      // Events only (the module used to hold news too)
+      return NewsEvent.find({ status: 'published', category: 'event', ...scope }).sort({ publishDate: -1, createdAt: -1 }).limit(lim)
+        .select('title description category imageUrl publishDate eventDate eventEndDate venue').lean();
     case 'blogs':
       return Blog.find({ status: 'published', ...scope }).sort({ publishDate: -1 }).limit(lim)
         .select('title slug excerpt author coverImageUrl category publishDate').lean();

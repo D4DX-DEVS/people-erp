@@ -46,8 +46,8 @@ exports.getHome = async (req, res) => {
         .select('name description category status').lean(),
       Scheme.find({ status: 'active', ...scope }).sort({ createdAt: -1 }).limit(8)
         .select('name title description category status imageUrl').lean(),
-      NewsEvent.find({ status: 'published', ...scope }).sort({ publishDate: -1, createdAt: -1 }).limit(6)
-        .select('title description category imageUrl publishDate featured').lean(),
+      NewsEvent.find({ status: 'published', category: 'event', ...scope }).sort({ publishDate: -1, createdAt: -1 }).limit(6)
+        .select('title description category imageUrl publishDate eventDate eventEndDate venue featured').lean(),
       Blog.find({ status: 'published', ...scope }).sort({ publishDate: -1 }).limit(3)
         .select('title slug excerpt author coverImageUrl category publishDate').lean(),
       GalleryAlbum.find({ status: 'active', ...scope }).sort({ order: 1, createdAt: -1 }).limit(8)

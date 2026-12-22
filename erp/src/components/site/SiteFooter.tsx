@@ -94,7 +94,7 @@ export function SiteFooter({ settings }: SiteFooterProps) {
     { label: "Home", href: "/" },
     { label: "About Us", href: "/p/about-us" },
     { label: "Projects", href: "/projects-hub" },
-    { label: "Updates", href: "/news" },
+    { label: "Events", href: "/events" },
   ];
 
   const legalLinks = [

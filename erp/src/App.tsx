@@ -23,7 +23,7 @@ import DonationStatus from "./pages/site/DonationStatus";
 import DonatePage from "./pages/site/DonatePage";
 import SitePageView from "./pages/site/SitePageView";
 import NewsListPage from "./pages/site/NewsListPage";
-import NewsDetailPage from "./pages/site/NewsDetailPage";
+import NewsDetailPage, { OldNewsRedirect } from "./pages/site/NewsDetailPage";
 import BlogListPage from "./pages/site/BlogListPage";
 import GalleryListPage from "./pages/site/GalleryListPage";
 import VideosListPage from "./pages/site/VideosListPage";
@@ -167,9 +167,12 @@ const App = () => (
             <Route path="/gallery/:id" element={<GalleryAlbumPage />} />
             <Route path="/blog/:slug" element={<BlogDetailPage />} />
             <Route path="/blogs" element={<BlogListPage />} />
-            <Route path="/news" element={<NewsListPage />} />
-            <Route path="/news/:id" element={<NewsDetailPage />} />
+            <Route path="/events" element={<NewsListPage />} />
+            <Route path="/events/:id" element={<NewsDetailPage />} />
             <Route path="/events/:eventId/register" element={<EventRegisterPage />} />
+            {/* News & Events became Events: old links (shared posts, saved menus) still work */}
+            <Route path="/news" element={<Navigate to="/events" replace />} />
+            <Route path="/news/:id" element={<OldNewsRedirect />} />
             <Route path="/videos" element={<VideosListPage />} />
             <Route path="/media" element={<MediaListPage />} />
             <Route path="/projects-hub" element={<ProjectsListPage />} />

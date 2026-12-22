@@ -7,7 +7,7 @@ const ResponseHelper = require('../utils/responseHelper');
 const { buildFranchiseReadFilter, buildFranchiseMatchStage } = require('../utils/franchiseFilterHelper');
 const { convertToXlsx } = require('../utils/xlsxHelper');
 const { buildRulesCondition } = require('../utils/formDataFilter');
-const { sanitizePages, validateSubmission, formState, displayAnswer, registrationQuestions } = require('../utils/registrationForm');
+const { sanitizePages, validateSubmission, formState, displayAnswer, registrationQuestions, normalizePhone } = require('../utils/registrationForm');
 
 const STATUSES = EventRegistration.STATUSES;
 const isId = (value) => typeof value === 'string' && mongoose.Types.ObjectId.isValid(value) && String(new mongoose.Types.ObjectId(value)) === value;
@@ -15,7 +15,7 @@ const userId = (req) => (req.user?.id && mongoose.Types.ObjectId.isValid(req.use
 const scopeOf = (doc) => ({ franchise: doc.franchise ?? null });
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const EVENT_FIELDS = 'title imageUrl publishDate eventDate venue status category franchise';
+const EVENT_FIELDS = 'title imageUrl publishDate eventDate eventEndDate venue status category franchise';
 // Populating the event: its _id already comes from a franchise-scoped form
 const EVENT_POPULATE = { path: 'event', select: EVENT_FIELDS, options: { bypassFranchise: true } };
 
@@ -32,12 +32,13 @@ function publicForm(form, event) {
     eventId: event._id,
     title: form.title || event.title,
     description: form.description || '',
-    // Date and venue are the event's own, set in News & Events
+    // Dates and venue are the event's own, set in Events
     eventDate: event.eventDate || null,
+    eventEndDate: event.eventEndDate || null,
     venue: event.venue || '',
     opensAt: form.opensAt || null,
     closesAt: form.closesAt || null,
-    state: formState(form),
+    state: formState(form, undefined, event),
     seatsLeft: seatsLeft(form),
     collectEmail: form.collectEmail,
     showOnEventPage: form.showOnEventPage !== false,
@@ -112,7 +113,9 @@ function registrationFilter(form, query) {
   const q = typeof query.q === 'string' ? query.q.trim().slice(0, 100) : '';
   if (q) {
     const rx = { $regex: escapeRegex(q), $options: 'i' };
-    const or = [{ name: rx }, { email: rx }, { phone: { $regex: escapeRegex(q.replace(/[\s-]/g, '')) } }];
+    // A full number is searched the way it is stored (+91 98470… → 98470…)
+    const phone = normalizePhone(q) || q.replace(/[\s-]/g, '');
+    const or = [{ name: rx }, { email: rx }, { phone: { $regex: escapeRegex(phone) } }];
     if (/^\d{1,9}$/.test(q)) or.push({ registrationNumber: Number(q) });
     and.push({ $or: or });
   }
@@ -163,8 +166,9 @@ function adminForm(form, counts) {
   return {
     ...form,
     eventDate: form.event?.eventDate || null,
+    eventEndDate: form.event?.eventEndDate || null,
     venue: form.event?.venue || '',
-    state: formState(form),
+    state: formState(form, undefined, form.event),
     seatsLeft: seatsLeft(form),
     counts: counts ? withoutId(counts) : EMPTY_COUNTS
   };
@@ -235,11 +239,13 @@ class EventRegistrationController {
       const items = forms
         .filter(f => byId.has(String(f.event)))
         .sort((a, b) => when(a) - when(b))
-        .slice(0, 12)
         .map(f => {
           const { pages, ...summary } = publicForm(f, byId.get(String(f.event)));
           return summary;
-        });
+        })
+        // Over once the event has ended (when the form has no closing time of its own)
+        .filter(f => f.state !== 'closed')
+        .slice(0, 12);
       return ResponseHelper.success(res, { registrations: items });
     } catch (error) {
       console.error('Get public event registrations error:', error);
@@ -280,7 +286,7 @@ class EventRegistrationController {
       const form = event && await EventRegistrationForm.findOne({ event: event._id, ...scopeOf(event) }).lean();
       if (!form) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'This registration form is not available' });
 
-      const state = formState(form);
+      const state = formState(form, undefined, event);
       if (state === 'closed') return res.status(409).json({ success: false, code: 'CLOSED', message: 'Registration for this event is closed' });
       if (state === 'upcoming') return res.status(409).json({ success: false, code: 'NOT_OPEN', message: 'Registration for this event has not opened yet' });
       if (state === 'full') return res.status(409).json({ success: false, code: 'FULL', message: 'Sorry, all seats for this event are taken' });

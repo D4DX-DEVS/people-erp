@@ -2367,7 +2367,7 @@ export const website = {
     method: 'DELETE'
   }),
 
-  // News & Events
+  // Events (stored as news-events; the module used to hold news too)
   getAllNews: (params?: any) => {
     const query = params ? `?${new URLSearchParams(params).toString()}` : '';
     return apiClient.request(`/news-events${query}`);
@@ -2845,8 +2845,9 @@ export interface RegistrationCounts {
 
 export interface AdminRegistrationForm extends RegistrationFormSettings {
   _id: string;
-  /** The event's own date and venue (set in News & Events) */
+  /** The event's own dates and venue (set in Events); eventEndDate only for multi-day events */
   eventDate: string | null;
+  eventEndDate: string | null;
   venue: string;
   /** null when the event was deleted after the form was made */
   event: RegistrationEventRef | null;
@@ -2905,6 +2906,7 @@ export interface PublicRegistrationForm {
   title: string;
   description: string;
   eventDate: string | null;
+  eventEndDate: string | null;
   venue: string;
   opensAt: string | null;
   closesAt: string | null;

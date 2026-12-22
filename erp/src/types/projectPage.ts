@@ -64,7 +64,7 @@ export interface ProjectLocationPage {
   images?: Array<{ imageUrl: string; imageKey?: string; caption?: string }>;
   /** Gallery albums shown on the page. */
   galleryAlbums?: string[];
-  /** News & Events posts linked to the place. */
+  /** Events linked to the place. */
   news?: string[];
   updates?: ProjectLocationUpdate[];
 }
