@@ -185,7 +185,7 @@ export const RoleManagement: React.FC = () => {
     <PermissionGate permission="roles.read" showError>
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           <div>
             <h1 className="text-lg font-bold tracking-tight">Role Management</h1>
             <p className="text-muted-foreground">
@@ -195,7 +195,7 @@ export const RoleManagement: React.FC = () => {
           <PermissionGate permission="roles.create">
             <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
               <DialogTrigger asChild>
-                <Button>
+                <Button className="shrink-0">
                   <Plus className="h-4 w-4 mr-2" />
                   Create Role
                 </Button>
@@ -278,7 +278,7 @@ export const RoleManagement: React.FC = () => {
             <div className="space-y-4">
               {roles.map((role) => (
                 <div key={role._id} className="border rounded-lg p-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center space-x-4">
                       <div>
                         <div className="flex items-center space-x-2">
@@ -293,7 +293,7 @@ export const RoleManagement: React.FC = () => {
                         <p className="text-sm text-muted-foreground mt-1">
                           {role.description}
                         </p>
-                        <div className="flex items-center space-x-4 mt-2 text-xs text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs text-muted-foreground">
                           <span>Level: {role.level}</span>
                           <span>Category: {role.category}</span>
                           <span>Active Users: {role.stats?.activeUsers || 0}</span>
@@ -302,7 +302,7 @@ export const RoleManagement: React.FC = () => {
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center space-x-2">
+                    <div className="flex shrink-0 items-center space-x-2">
                       <Button
                         variant="outline"
                         size="sm"
@@ -348,7 +348,7 @@ export const RoleManagement: React.FC = () => {
         </Card>
 
         {/* Role Details Dialog */}
-        {selectedRole && (
+        {selectedRole && !isEditDialogOpen && (
           <Dialog open={!!selectedRole} onOpenChange={() => setSelectedRole(null)}>
             <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
               <DialogHeader>
@@ -475,7 +475,13 @@ export const RoleManagement: React.FC = () => {
 
         {/* Edit Role Dialog */}
         {selectedRole && isEditDialogOpen && (
-          <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+          <Dialog
+            open={isEditDialogOpen}
+            onOpenChange={() => {
+              setIsEditDialogOpen(false);
+              setSelectedRole(null);
+            }}
+          >
             <EditRoleDialog
               role={selectedRole}
               permissions={permissions}
@@ -518,6 +524,20 @@ export const RoleManagement: React.FC = () => {
   );
 };
 
+// The API only accepts lowercase letters and underscores in a role name, so
+// "Project Director" becomes "project_director" as it is typed.
+const toRoleName = (value: string) =>
+  value.toLowerCase().replace(/[\s-]+/g, '_').replace(/[^a-z_]/g, '');
+
+const EMPTY_ROLE = {
+  name: '',
+  displayName: '',
+  description: '',
+  level: 5,
+  category: 'staff',
+  permissions: [] as string[]
+};
+
 // Create Role Dialog Component
 interface CreateRoleDialogProps {
   permissions: Permission[];
@@ -530,14 +550,7 @@ const CreateRoleDialog: React.FC<CreateRoleDialogProps> = ({
   onSuccess, 
   onCancel 
 }) => {
-  const [formData, setFormData] = useState({
-    name: '',
-    displayName: '',
-    description: '',
-    level: 5,
-    category: 'staff',
-    permissions: [] as string[]
-  });
+  const [formData, setFormData] = useState(EMPTY_ROLE);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -545,25 +558,14 @@ const CreateRoleDialog: React.FC<CreateRoleDialogProps> = ({
     setLoading(true);
 
     try {
-      const API_BASE_URL = import.meta.env.VITE_API_URL;
-      if (!API_BASE_URL) {
-        throw new Error('VITE_API_URL environment variable is required');
-      }
-      const response = await fetch(`${API_BASE_URL}/rbac/roles`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(formData)
-      });
-
-      if (!response.ok) throw new Error('Failed to create role');
+      // Shared client: throws with the server's own validation message
+      await rbac.createRole(formData);
 
       toast.success('Role created successfully');
+      setFormData(EMPTY_ROLE);
       onSuccess();
-    } catch (error) {
-      toast.error('Failed to create role');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to create role');
       console.error('Error creating role:', error);
     } finally {
       setLoading(false);
@@ -580,16 +582,21 @@ const CreateRoleDialog: React.FC<CreateRoleDialogProps> = ({
       </DialogHeader>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <Label htmlFor="name">Role Name</Label>
             <Input
               id="name"
               value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              onChange={(e) => setFormData({ ...formData, name: toRoleName(e.target.value) })}
               placeholder="e.g., custom_coordinator"
+              minLength={2}
+              maxLength={50}
               required
             />
+            <p className="mt-1 text-xs text-muted-foreground">
+              Lowercase letters and underscores only
+            </p>
           </div>
           <div>
             <Label htmlFor="displayName">Display Name</Label>
@@ -610,6 +617,8 @@ const CreateRoleDialog: React.FC<CreateRoleDialogProps> = ({
             value={formData.description}
             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
             placeholder="Describe the role's responsibilities..."
+            minLength={10}
+            maxLength={500}
             required
           />
         </div>
@@ -648,7 +657,8 @@ const CreateRoleDialog: React.FC<CreateRoleDialogProps> = ({
 
         <div>
           <Label>Permissions</Label>
-          <div className="max-h-60 overflow-y-auto border rounded p-4 space-y-2">
+          {/* relative: keeps the checkboxes' hidden absolute inputs inside this scroll box */}
+          <div className="relative max-h-60 overflow-y-auto border rounded p-4 space-y-2">
             {Object.entries(
               permissions.reduce((acc, permission) => {
                 if (!acc[permission.module]) acc[permission.module] = [];
@@ -687,7 +697,7 @@ const CreateRoleDialog: React.FC<CreateRoleDialogProps> = ({
           </div>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
           <Button type="button" variant="outline" onClick={onCancel}>
             Cancel
           </Button>
@@ -786,7 +796,8 @@ const EditRoleDialog: React.FC<EditRoleDialogProps> = ({
 
         <div>
           <Label>Permissions</Label>
-          <div className="max-h-60 overflow-y-auto border rounded p-4 space-y-2">
+          {/* relative: keeps the checkboxes' hidden absolute inputs inside this scroll box */}
+          <div className="relative max-h-60 overflow-y-auto border rounded p-4 space-y-2">
             {Object.entries(
               permissions.reduce((acc, permission) => {
                 if (!acc[permission.module]) acc[permission.module] = [];
@@ -825,7 +836,7 @@ const EditRoleDialog: React.FC<EditRoleDialogProps> = ({
           </div>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
           <Button type="button" variant="outline" onClick={onCancel}>
             Cancel
           </Button>

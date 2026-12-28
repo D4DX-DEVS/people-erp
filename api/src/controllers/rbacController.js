@@ -102,6 +102,9 @@ class RBACController {
       return ResponseHelper.success(res, role, 'Role created successfully', 201);
     } catch (error) {
       console.error('❌ Create role error:', error);
+      if (error.code === 11000) {
+        return ResponseHelper.error(res, 'A role with this name already exists', 400);
+      }
       return ResponseHelper.error(res, error.message || 'Failed to create role', 400);
     }
   }
