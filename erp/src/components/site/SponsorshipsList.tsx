@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Download, Eye, FileSpreadsheet, FileText, HandHeart, Loader2, Mail, MapPin, Phone, Search, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Download, Eye, FileSpreadsheet, FileText, HandHeart, Loader2, Mail, MapPin, Pencil, Phone, Search, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -18,7 +18,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { sponsorCases } from '@/lib/api';
-import { formatINRExact } from '@/lib/donationCampaign';
+import OfflineSponsorDialog, { type OfflineSponsorTarget } from '@/components/site/OfflineSponsorDialog';
+import { dateLabel, formatINRExact } from '@/lib/donationCampaign';
 import { cn } from '@/lib/utils';
 import {
   type Sponsorship, type SponsorshipStatus, type SponsorshipsPage, SPONSORSHIP_STATUS_LABELS,
@@ -46,11 +47,11 @@ function StatusBadge({ status }: { status: SponsorshipStatus }) {
 interface Props {
   canWrite: boolean;
   canDelete: boolean;
-  /** A change here (cancel, reopen, delete) changes which rows are sponsored. */
+  /** A change here (edit, cancel, reopen, delete) changes which rows are sponsored. */
   onChanged?: () => void;
 }
 
-/** Sponsorship submissions from the /donate "Sponsor a Case" table. */
+/** Sponsorships from the /donate "Sponsor a Case" table, and the offline payments recorded on its cases. */
 export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Props) {
   const { toast } = useToast();
   const [status, setStatus] = useState<SponsorshipStatus | 'all'>('all');
@@ -61,6 +62,7 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
   const [loading, setLoading] = useState(true);
   const [viewing, setViewing] = useState<Sponsorship | null>(null);
   const [confirm, setConfirm] = useState<{ kind: 'cancel' | 'delete'; item: Sponsorship } | null>(null);
+  const [editing, setEditing] = useState<OfflineSponsorTarget | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [exporting, setExporting] = useState<'xlsx' | 'pdf' | null>(null);
 
@@ -142,7 +144,8 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
       <Select value={item.status} disabled={busyId === item._id} onValueChange={(v) => requestStatus(item, v as SponsorshipStatus)}>
         <SelectTrigger className="h-8 w-[10.5rem]" aria-label={`Status of sponsorship ${item.sponsorNumber}`}><SelectValue /></SelectTrigger>
         <SelectContent>
-          {STATUSES.map((s) => <SelectItem key={s} value={s}>{SPONSORSHIP_STATUS_LABELS[s]}</SelectItem>)}
+          {/* Offline money was already received: it counts, or it is cancelled. */}
+          {STATUSES.filter((s) => item.source !== 'offline' || s === 'paid' || s === 'cancelled').map((s) => <SelectItem key={s} value={s}>{SPONSORSHIP_STATUS_LABELS[s]}</SelectItem>)}
         </SelectContent>
       </Select>
     ) : (
@@ -233,7 +236,7 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
         <Card><CardContent className="flex flex-col items-center justify-center py-12 text-center">
           <HandHeart className="mb-4 h-12 w-12 text-muted-foreground" />
           <p className="text-lg font-medium">{query || status !== 'all' ? 'No sponsorships match' : 'No sponsorships yet'}</p>
-          <p className="mt-1 text-sm text-muted-foreground">Submissions from the Sponsor button on the donation page appear here.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Submissions from the Sponsor button on the donation page and offline payments added to a case appear here.</p>
         </CardContent></Card>
       ) : (
         <Card>
@@ -257,10 +260,10 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
                     <TableCell className="font-semibold tabular-nums">{s.sponsorNumber}</TableCell>
                     <TableCell>
                       <div className="font-medium text-foreground">{s.name}</div>
-                      <div className="text-xs text-muted-foreground">{s.city}, {s.country}</div>
+                      <div className="text-xs text-muted-foreground">{[s.city, s.country].filter(Boolean).join(', ')}</div>
                     </TableCell>
                     <TableCell className="text-xs">
-                      <a href={`tel:${s.mobile}`} className="flex items-center gap-1 hover:underline"><Phone className="h-3 w-3" />{s.mobile}</a>
+                      {s.mobile && <a href={`tel:${s.mobile}`} className="flex items-center gap-1 hover:underline"><Phone className="h-3 w-3" />{s.mobile}</a>}
                       {s.email && <a href={`mailto:${s.email}`} className="mt-0.5 flex items-center gap-1 break-all hover:underline"><Mail className="h-3 w-3 shrink-0" />{s.email}</a>}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">{formatINRExact(s.amount)}</TableCell>
@@ -271,12 +274,18 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
                     <TableCell>
                       {statusControl(s)}
                       {s.payment?.txnid && <p className="mt-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">Paid online</p>}
+                      {s.source === 'offline' && <p className="mt-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">Paid offline</p>}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end">
                         <Button type="button" size="icon" variant="ghost" className="h-8 w-8" title="View details" aria-label={`View sponsorship ${s.sponsorNumber}`} onClick={() => setViewing(s)}>
                           <Eye className="h-4 w-4" />
                         </Button>
+                        {canWrite && s.source === 'offline' && (
+                          <Button type="button" size="icon" variant="ghost" className="h-8 w-8" title="Edit" aria-label={`Edit offline payment ${s.sponsorNumber}`} onClick={() => setEditing({ kind: 'edit', item: s })}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        )}
                         {canDelete && (
                           <Button type="button" size="icon" variant="ghost" className="h-8 w-8" title="Delete" aria-label={`Delete sponsorship ${s.sponsorNumber}`} disabled={busyId === s._id} onClick={() => setConfirm({ kind: 'delete', item: s })}>
                             <Trash2 className="h-4 w-4 text-destructive" />
@@ -315,7 +324,7 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
             <>
               <DialogHeader>
                 <DialogTitle>Sponsorship No. {viewing.sponsorNumber}</DialogTitle>
-                <DialogDescription>Submitted {dateTime(viewing.createdAt)}</DialogDescription>
+                <DialogDescription>{viewing.source === 'offline' ? 'Offline payment added' : 'Submitted'} {dateTime(viewing.createdAt)}</DialogDescription>
               </DialogHeader>
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -328,10 +337,10 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
                     ['Sponsor number', String(viewing.sponsorNumber)],
                     ['Sponsor amount', formatINRExact(viewing.amount)],
                     ['Name', viewing.name],
-                    ['Mobile', viewing.mobile],
-                    ['Email', viewing.email || '—'],
-                    ['Country', viewing.country],
-                    ['City', viewing.city],
+                    ['Mobile', viewing.mobile || '—'],
+                    ...(viewing.source === 'offline'
+                      ? [['Date received', viewing.receivedOn ? dateLabel(new Date(viewing.receivedOn)) : '—'], ['Note', viewing.note || '—']]
+                      : [['Email', viewing.email || '—'], ['Country', viewing.country], ['City', viewing.city]]),
                     ...(viewing.payment?.txnid
                       ? [['Paid online', `${formatINRExact(viewing.payment.amount)} on ${dateTime(viewing.payment.paidAt)}${viewing.payment.mode ? ` (${viewing.payment.mode})` : ''} · Easebuzz ref ${viewing.payment.txnid}`]]
                       : []),
@@ -356,13 +365,15 @@ export default function SponsorshipsList({ canWrite, canDelete, onChanged }: Pro
                   ) : (
                     <p className="text-sm text-muted-foreground">No case details were recorded.</p>
                   )}
-                  <p className="mt-2 text-xs text-muted-foreground">As the row read when the sponsor submitted the form.</p>
+                  <p className="mt-2 text-xs text-muted-foreground">As the row read when {viewing.source === 'offline' ? 'the payment was added' : 'the sponsor submitted the form'}.</p>
                 </div>
               </div>
             </>
           )}
         </DialogContent>
       </Dialog>
+
+      <OfflineSponsorDialog target={editing} onClose={() => setEditing(null)} onSaved={() => { load(); onChanged?.(); }} />
 
       <AlertDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)}>
         <AlertDialogContent>

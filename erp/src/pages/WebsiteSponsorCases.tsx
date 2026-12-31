@@ -16,6 +16,7 @@ import { useRBAC } from '@/hooks/useRBAC';
 import { sponsorCases } from '@/lib/api';
 import SponsorCaseTableEditor, { type EditorRow, toEditorRows } from '@/components/site/SponsorCaseTableEditor';
 import SponsorCasePasteDialog from '@/components/site/SponsorCasePasteDialog';
+import OfflineSponsorDialog, { type OfflineSponsorTarget } from '@/components/site/OfflineSponsorDialog';
 import SponsorshipsList from '@/components/site/SponsorshipsList';
 import { DONATE_PAGE_PATH } from '@/types/donatePage';
 import {
@@ -45,6 +46,7 @@ export default function WebsiteSponsorCases() {
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState('table');
   const [pasteOpen, setPasteOpen] = useState(false);
+  const [offline, setOffline] = useState<OfflineSponsorTarget | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -66,7 +68,7 @@ export default function WebsiteSponsorCases() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sponsorship changes (cancel, delete) change how far each case is funded;
+  // Sponsorship changes (offline payment, cancel, delete) change how far each case is funded;
   // refresh only that map so unsaved table edits are kept.
   const refreshSponsored = useCallback(async () => {
     try {
@@ -120,6 +122,7 @@ export default function WebsiteSponsorCases() {
         setRows(toEditorRows(savedRows || []));
         setExists(true);
         setDirty(false);
+        refreshSponsored(); // new rows and changed amounts
         const dropped = sent - (savedRows?.length || 0);
         toast({
           title: 'Saved',
@@ -141,7 +144,7 @@ export default function WebsiteSponsorCases() {
   }
 
   const fullCount = rows.filter((r) => r._id && funding[r._id]?.sponsored).length;
-  const partCount = rows.filter((r) => r._id && funding[r._id] && !funding[r._id].sponsored).length;
+  const partCount = rows.filter((r) => r._id && funding[r._id]?.sponsorCount && !funding[r._id].sponsored).length;
 
   return (
     <div className="space-y-6 pb-12">
@@ -248,7 +251,14 @@ export default function WebsiteSponsorCases() {
             onColumnsChange={(columns) => update({ columns })}
             onRowsChange={updateRows}
             onPasteRows={() => setPasteOpen(true)}
+            onAddOffline={(rowId) => {
+              const row = rows.find((r) => r._id === rowId);
+              const caseLabel = settings.columns.map((c) => row?.cells[c.key]).filter(Boolean).slice(0, 3).join(' · ');
+              setOffline({ kind: 'add', rowId, caseLabel, funding: funding[rowId] });
+            }}
           />
+
+          <OfflineSponsorDialog target={offline} onClose={() => setOffline(null)} onSaved={refreshSponsored} />
 
           <SponsorCasePasteDialog
             open={pasteOpen}

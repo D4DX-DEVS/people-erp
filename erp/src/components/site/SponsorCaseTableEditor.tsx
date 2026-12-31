@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BadgeCheck, ClipboardPaste, Plus, Trash2 } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BadgeCheck, ClipboardPaste, HandCoins, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -47,13 +47,15 @@ interface Props {
   columns: SponsorCaseColumn[];
   rows: EditorRow[];
   actionHeader: string;
-  /** row id → its funding and active sponsorships (saved rows with any) */
+  /** row id → its funding and active sponsorships (saved rows) */
   funding: AdminSponsorCases['funding'];
   disabled?: boolean;
   onColumnsChange: (columns: SponsorCaseColumn[]) => void;
   onRowsChange: (rows: EditorRow[]) => void;
   /** Opens the "paste from Excel" dialog. */
   onPasteRows?: () => void;
+  /** Opens the "offline payment" form for a saved case. */
+  onAddOffline: (rowId: string) => void;
 }
 
 type Pending = { kind: 'column'; index: number } | { kind: 'row'; index: number } | null;
@@ -63,7 +65,7 @@ type Pending = { kind: 'column'; index: number } | { kind: 'row'; index: number 
  * "Sponsor a Case" table. The Action column is added on the website itself.
  */
 export default function SponsorCaseTableEditor({
-  columns, rows, actionHeader, funding, disabled, onColumnsChange, onRowsChange, onPasteRows,
+  columns, rows, actionHeader, funding, disabled, onColumnsChange, onRowsChange, onPasteRows, onAddOffline,
 }: Props) {
   const [pending, setPending] = useState<Pending>(null);
 
@@ -99,7 +101,7 @@ export default function SponsorCaseTableEditor({
   const askRemoveRow = (index: number) => {
     const row = rows[index];
     const hasData = Object.values(row.cells).some((v) => (v || '').trim());
-    if (hasData || (row._id && funding[row._id])) setPending({ kind: 'row', index });
+    if (hasData || (row._id && funding[row._id]?.sponsorCount)) setPending({ kind: 'row', index });
     else removeRow(index);
   };
 
@@ -193,7 +195,7 @@ export default function SponsorCaseTableEditor({
           <p className="text-sm text-muted-foreground">
             One row per case. Visitors can sponsor part of a case; it turns "Sponsored" on the website once their pledges reach the amount in the
             amount column (a case without an amount closes at its first sponsor). Cancelling or deleting a sponsorship under the Sponsorships tab frees
-            its share. Editing or moving a row keeps its sponsorships. Empty rows are removed on save.
+            its share. If a sponsor paid outside the online gateway, use "Add offline payment" on the case so its progress bar counts it. Editing or moving a row keeps its sponsorships. Empty rows are removed on save.
           </p>
         </CardHeader>
         <CardContent>
@@ -247,7 +249,7 @@ export default function SponsorCaseTableEditor({
                           </td>
                         ))}
                         <td className="border-b border-l px-2 py-2">
-                          {fund ? (
+                          {fund?.sponsorCount ? (
                             <div className="space-y-1">
                               {fund.sponsored ? (
                                 <Badge className="gap-1 bg-emerald-600 text-white hover:bg-emerald-600">
@@ -266,7 +268,7 @@ export default function SponsorCaseTableEditor({
                                 {fund.sponsors.slice(0, SPONSORS_SHOWN).map((sp) => (
                                   <li key={sp._id}>
                                     No. {sp.sponsorNumber} · {sp.name} · <span className="tabular-nums">{formatINRExact(sp.amount)}</span>
-                                    {' '}({SPONSORSHIP_STATUS_LABELS[sp.status]})
+                                    {' '}({sp.source === 'offline' ? 'Paid offline' : SPONSORSHIP_STATUS_LABELS[sp.status]})
                                   </li>
                                 ))}
                                 {fund.sponsors.length > SPONSORS_SHOWN && (
@@ -276,6 +278,11 @@ export default function SponsorCaseTableEditor({
                             </div>
                           ) : (
                             <Badge variant="outline">{row._id ? 'Open — Sponsor' : 'New (unsaved)'}</Badge>
+                          )}
+                          {!disabled && row._id && !fund?.sponsored && (
+                            <Button type="button" size="sm" variant="outline" className="mt-2 h-7 px-2 text-xs" onClick={() => onAddOffline(row._id!)}>
+                              <HandCoins className="mr-1 h-3.5 w-3.5" />Add offline payment
+                            </Button>
                           )}
                         </td>
                         {!disabled && (
@@ -315,7 +322,7 @@ export default function SponsorCaseTableEditor({
             <AlertDialogDescription>
               {pending?.kind === 'column'
                 ? `"${columns[pending.index]?.label || 'This column'}" and everything typed in it, in every row, will be removed when you save.`
-                : pendingRowFunding
+                : pendingRowFunding?.sponsorCount
                   ? `This case has ${pendingRowFunding.sponsorCount} active sponsorship${pendingRowFunding.sponsorCount === 1 ? '' : 's'} (${pendingRowFunding.sponsors.map((sp) => `No. ${sp.sponsorNumber} ${sp.name}`).join(', ')}). The row leaves the website when you save; the sponsorships stay under the Sponsorships tab with a copy of the case details.`
                   : 'The row and its details will be removed from the website when you save.'}
             </AlertDialogDescription>

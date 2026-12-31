@@ -33,6 +33,8 @@ export interface SponsorCaseTable {
 }
 
 export type SponsorshipStatus = "new" | "contacted" | "paid" | "cancelled";
+/** offline = money the office recorded as received outside the gateway; records from before this have none. */
+export type SponsorshipSource = "website" | "offline";
 
 /** One of a row's active sponsorships, as the admin table editor shows it. */
 export interface RowSponsorship {
@@ -41,6 +43,7 @@ export interface RowSponsorship {
   name: string;
   status: SponsorshipStatus;
   amount: number;
+  source?: SponsorshipSource;
   createdAt: string;
 }
 
@@ -61,7 +64,7 @@ export interface CaseFunding {
 export interface AdminSponsorCases {
   table: SponsorCaseTable;
   exists: boolean;
-  /** row id → its funding and active sponsorships (rows with none are absent) */
+  /** row id → its funding and active sponsorships, for every saved row */
   funding: Record<string, CaseFunding & { sponsors: RowSponsorship[] }>;
 }
 
@@ -92,6 +95,15 @@ export interface SponsorshipInput {
   website?: string;
 }
 
+/** Money a sponsor paid for a case outside the gateway, as the admin enters it. */
+export interface OfflineSponsorInput {
+  name: string;
+  mobile: string;
+  amount: number;
+  receivedOn: string | null;
+  note: string;
+}
+
 export interface SponsorshipResult {
   /** The saved pledge — "Pay now" links the payment to it. */
   _id: string;
@@ -116,6 +128,10 @@ export interface Sponsorship {
   amount: number;
   status: SponsorshipStatus;
   active: boolean;
+  source?: SponsorshipSource;
+  /** Offline entries: when the money came in, and an office-only note. */
+  receivedOn?: string | null;
+  note?: string;
   /** The sponsor's "Pay now" payment, once Easebuzz confirmed it. */
   payment?: { txnid: string; donation?: string; amount: number; mode?: string; paidAt: string } | null;
   handledBy?: { _id: string; name?: string } | null;
