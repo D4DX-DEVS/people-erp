@@ -74,6 +74,7 @@ async function buildWorkbook(items, meta) {
     { header: 'Amount (₹)', key: 'amount', width: 15, style: { numFmt: '#,##0.00' } },
     { header: 'Status', key: 'status', width: 17 },
     { header: 'Online payment', key: 'onlinePayment', width: 26 },
+    { header: 'Offline payment', key: 'offlinePayment', width: 32 },
     ...labels.map((label, i) => ({ header: `Case: ${label}`, key: `case_${i}`, width: Math.min(60, Math.max(14, label.length + 8)) })),
     { header: 'Last updated by', key: 'handledBy', width: 20 },
     { header: 'Last updated (IST)', key: 'updatedAt', width: 19, style: { numFmt: 'dd-mmm-yyyy hh:mm' } },
@@ -92,6 +93,9 @@ async function buildWorkbook(items, meta) {
       amount: s.amount,
       status: STATUS_LABELS[s.status] || s.status,
       onlinePayment: s.payment?.txnid ? `Easebuzz ${s.payment.txnid}` : '',
+      offlinePayment: s.source === 'offline'
+        ? [s.receivedOn ? `Received ${dateOnly(s.receivedOn)}` : 'Received offline', s.note].filter(Boolean).join(' · ')
+        : '',
       handledBy: s.handledBy?.name || '',
       updatedAt: new Date(new Date(s.updatedAt).getTime() + IST_OFFSET_MS),
     };
@@ -298,6 +302,7 @@ function buildPdf(items, meta) {
           status: [
             { text: STATUS_LABELS[s.status] || s.status, bold: s.status !== 'cancelled', color: s.status === 'cancelled' ? '#94a3b8' : '#0f172a' },
             ...(s.payment?.txnid ? [{ text: 'Paid online', color: '#0f766e' }] : []),
+            ...(s.source === 'offline' ? [{ text: 'Paid offline', color: '#0f766e' }] : []),
           ],
         };
         const laid = {};

@@ -69,7 +69,7 @@ Funding isn't stored on the table. It's **computed from the sponsorships** every
 | Term | Meaning |
 |---|---|
 | **Target** | The number in the row's cell under the table's **amount column**, e.g. `₹12,00,000`, `48,000` or `Rs. 6000/-`. Commas and currency text are ignored. `null` if the column is unset or the cell has no number. |
-| **Pledged** | The sum of the amounts of the row's **active** sponsorships (every status except *Cancelled*). Pledges count as soon as they're submitted; payment isn't required. |
+| **Pledged** | The sum of the amounts of the row's **active** sponsorships (every status except *Cancelled*). Pledges count as soon as they're submitted; payment isn't required. [Offline payments](#offline-payments) count the same way. |
 | **Remaining** | `target − pledged`, never below 0. |
 | **Sponsored** (fully) | `remaining < ₹1`, because ₹1 is the minimum pledge. |
 
@@ -123,6 +123,15 @@ The status page (`/donate/status`) says *"Your sponsorship payment of ₹X was r
 
 Shows **"Submission successful"** with the sponsor number and amount. The pledge stays **New** until the team follows up and updates it.
 
+### Offline payments
+
+Money a sponsor paid for a case outside the gateway (cash, cheque, bank transfer) is recorded by the office with **Add offline payment** on the case. Example: a ₹10,00,000 case with ₹5,00,000 sponsored online and ₹2,00,000 paid offline shows **₹3,00,000 left**.
+
+- It is saved as a sponsorship with `source: "offline"` and status **Payment received**, and takes the next sponsor number. The public table needs no special handling.
+- It follows the same limit as a pledge: at most what the case still needs. To record more, cancel an unpaid pledge or raise the case's amount first.
+- **If the sponsor already pledged on the website**, don't add an entry: set that pledge to *Payment received*, or the money counts twice. The form lists the case's unpaid pledges as a reminder.
+- It counts towards **the case only**. The main campaign progress bar takes offline money from Donation Page → Other Contributions.
+
 ---
 
 ## Admin Guide
@@ -134,7 +143,7 @@ Shows **"Submission successful"** with the sponsor number and amount. The pledge
 | Action | Permission |
 |---|---|
 | View the table and sponsorships, export | `website.read` or `website.write` |
-| Edit the table, change a sponsorship's status | `website.write` |
+| Edit the table, change a sponsorship's status, add or edit an offline payment | `website.write` |
 | Delete a sponsorship | `website.delete` |
 
 ### Cases table tab
@@ -154,6 +163,7 @@ Shows **"Submission successful"** with the sponsor number and amount. The pledge
   - **Fully sponsored** (green) or **Partly sponsored** (amber)
   - "₹X of ₹T · ₹Y left"
   - the first three sponsors (number, name, amount, status), then "+N more"
+  - **Add offline payment** (saved cases that aren't fully sponsored): sponsor name, mobile (optional), amount, date received and an office-only note. It saves at once; the table's Save isn't needed.
 - **Badges:** "N fully sponsored" and "N partly sponsored".
 
 ### Sponsorships tab
@@ -161,13 +171,13 @@ Shows **"Submission successful"** with the sponsor number and amount. The pledge
 - **List:** newest first.
   - Filter chips with counts: All, New, Contacted, Payment received, Cancelled.
   - Search by name, mobile, email, city, country, case details or sponsor number.
-  - Pledges paid online show **"Paid online"** under the status.
+  - Pledges paid online show **"Paid online"** under the status; offline payments show **"Paid offline"** and have an edit (pencil) button.
 - **Status dropdown on each row:** New → Contacted → Payment received, or Cancelled (asks first).
 - **Details dialog:** sponsor details, **Paid online** (amount, date, mode, Easebuzz reference), and the case as it read when the sponsor submitted.
 - **Delete:** for spam or test records. It frees the pledge's share and can't be undone.
 - **Export:** downloads the current filter and search as:
-  - **Excel (.xlsx):** frozen header row with filters; IST dates; an **Online payment** column; then case columns, last updated by/at, and total rows (all, and excluding cancelled).
-  - **PDF:** landscape A4, Malayalam-safe fonts; the status column shows "Paid online"; page numbers.
+  - **Excel (.xlsx):** frozen header row with filters; IST dates; **Online payment** and **Offline payment** columns; then case columns, last updated by/at, and total rows (all, and excluding cancelled).
+  - **PDF:** landscape A4, Malayalam-safe fonts; the status column shows "Paid online" or "Paid offline"; page numbers.
 
 ---
 
@@ -179,6 +189,8 @@ Shows **"Submission successful"** with the sponsor number and amount. The pledge
 | `contacted` | Yes | Admin |
 | `paid` (*Payment received*) | Yes | Admin, or automatically by a confirmed Pay now payment |
 | `cancelled` | **No**: its share is free again | Admin |
+
+An offline payment can only be `paid` or `cancelled`.
 
 `active` is stored as a separate boolean (`status !== 'cancelled'`) and is what funding sums use.
 
@@ -211,14 +223,16 @@ Shows **"Submission successful"** with the sponsor number and amount. The pledge
 
 | Field | Notes |
 |---|---|
+| `source` | `website` (default; older records have none) or `offline` |
 | `sponsorNumber` | Unique per franchise |
 | `row` | The case's `SponsorCaseTable.rows._id` |
 | `caseDetails[]` | `{ label, value }`: the row as it read when the sponsor submitted |
-| `name`, `mobile`, `email`, `country`, `city` | Sponsor details (email optional, `''` when left blank, lower-cased; mobile digits only) |
+| `name`, `mobile`, `email`, `country`, `city` | Sponsor details (email optional, `''` when left blank, lower-cased; mobile digits only). Offline payments need only the name |
 | `amount` | The pledge, rounded to paise |
 | `status`, `active` | See [statuses](#sponsorship-statuses) |
 | `payment` | `{ txnid, donation, amount, mode, paidAt }`, set by a confirmed Pay now payment |
-| `handledBy` | Admin who last changed the status |
+| `receivedOn`, `note` | Offline payments only: date received, office-only note |
+| `handledBy` | Admin who last changed the status, or who added or edited the offline payment |
 | `ipAddress` | Submitter's IP |
 
 Indexes: `{ franchise, sponsorNumber }` unique; `{ franchise, row, active }` for funding sums; `{ franchise, createdAt }`.
@@ -256,10 +270,12 @@ All routes are under `/api/sponsor-cases`. The franchise comes from the tenant r
 
 | Method & path | Permission | Purpose |
 |---|---|---|
-| `GET /` | `website.read`/`write` | `{ table, exists, funding }`. `funding` maps row id → funding + `sponsors[]` (rows with active pledges only) |
+| `GET /` | `website.read`/`write` | `{ table, exists, funding }`. `funding` maps every saved row's id → funding + `sponsors[]` (active sponsorships) |
 | `PUT /` | `website.write` | Save settings, columns and rows (rows must come with columns) |
 | `GET /sponsorships?page&limit&status&q` | `website.read`/`write` | `{ items, counts, pagination }` |
 | `GET /sponsorships/export?format=xlsx\|pdf&status&q` | `website.read`/`write` | File download (same filter as the list) |
+| `POST /sponsorships/offline` | `website.write` | `{ rowId, name, mobile?, amount, receivedOn?, note? }`. `409` if the case has no room for it |
+| `PUT /sponsorships/offline/:id` | `website.write` | Same fields without `rowId`, all replaced. A larger amount needs room on the case (`409`) |
 | `PATCH /sponsorships/:id` | `website.write` | `{ status }`. Reopening a cancelled pledge returns `409` if the case has no room |
 | `DELETE /sponsorships/:id` | `website.delete` | Delete; frees its share |
 
@@ -279,7 +295,7 @@ All routes are under `/api/sponsor-cases`. The franchise comes from the tenant r
   - A lease lasts 10 s. Waiters retry for up to 5 s and then get `503 CASE_BUSY`.
   - A crashed holder's lease just runs out. The lock works across several API instances.
   - Verified: 10 simultaneous ₹5,000 pledges on a ₹30,000 case → exactly 6 accepted, ₹30,000 total.
-- **Reopening a cancelled pledge** takes the same lock.
+- **Reopening a cancelled pledge, and adding or editing an offline payment,** take the same lock.
 - **Payment callbacks are idempotent.** The browser redirect and the webhook can race: the Donation uses an idempotency key, and the pledge is only marked if it has no payment yet. Marking happens before the transaction is saved, so a failure is retried by the next callback or status check.
 - **Index migration:** the first version allowed one sponsor per case through a partial unique index, `one_active_sponsor_per_case`. Mongoose never drops an index removed from a schema, so `api/src/config/database.js` drops it at startup. This is a no-op once dropped.
 
@@ -328,6 +344,7 @@ All routes are under `/api/sponsor-cases`. The franchise comes from the tenant r
 | `pages/WebsiteSponsorCases.tsx` | Admin page (tabs) |
 | `components/site/SponsorCaseTableEditor.tsx` | Columns and rows editor |
 | `components/site/SponsorCasePasteDialog.tsx` | Paste from Excel |
+| `components/site/OfflineSponsorDialog.tsx` | Add / edit an offline payment |
 | `components/site/SponsorshipsList.tsx` | Sponsorships list, details, status, export |
 | `types/sponsorCase.ts` | Shared types, labels, `fundedPercent` |
 | `lib/api.ts` | `sponsorCases` and `onlinePayments` clients |
@@ -352,5 +369,5 @@ All routes are under `/api/sponsor-cases`. The franchise comes from the tenant r
 - **No confirmation email or SMS** is sent to the sponsor. The team contacts them from the list.
 - **Partial online payment isn't supported.** Pay now charges the full pledge, and only the first confirmed online payment is recorded on it.
 - **Pledges above ₹99,99,999** can't use Pay now; Easebuzz has a per-transaction ceiling.
-- **Payment link and bank transfer** payments aren't linked to the pledge. Mark them *Payment received* by hand.
+- **Payment link and bank transfer** payments aren't linked to the pledge. Mark the pledge *Payment received* by hand, or add an [offline payment](#offline-payments) if there was no pledge.
 - **The sponsor number shown on the form is a preview.** It can change if another sponsor submits first. The confirmation shows the final number.

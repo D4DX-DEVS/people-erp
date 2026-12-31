@@ -104,6 +104,22 @@ function pledgeProblem(funding, amount) {
   return null;
 }
 
+/** The same check for money the office records as received offline, in the admin's terms. */
+function offlineProblem(funding, amount) {
+  const how = 'cancel an unpaid sponsorship on it or raise the case amount first';
+  if (funding.sponsored) return `This case is already fully sponsored. To record more, ${how}.`;
+  if (pledgeProblem(funding, amount)) return `This case has room for at most ${inr(funding.remaining)} from this payment. To record more, ${how}.`;
+  return null;
+}
+
+/** The row as it reads now (column label → cell), kept on each sponsorship. */
+function caseSnapshot(table, row) {
+  const cells = cellsOf(row);
+  return table.columns
+    .map((c) => ({ label: c.label, value: cells[c.key] || '' }))
+    .filter((c) => c.value);
+}
+
 // ── Per-case lock ──────────────────────────────────────────────────────────
 // "Is there room for this pledge?" and the insert must not interleave with
 // another visitor's, or two pledges could together overshoot the case. A
@@ -187,6 +203,20 @@ async function takeNumber(franchiseId) {
   return counter.seq - 1;
 }
 
+/** Save a sponsorship under the next number. Call inside the case lock, after checking there is room. */
+async function createNumbered(franchise, fields) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const sponsorNumber = await takeNumber(franchise);
+    try {
+      return await Sponsorship.create({ ...fields, sponsorNumber, active: true, franchise });
+    } catch (error) {
+      // Only a sponsorNumber clash (a counter reset behind saved numbers) is retried, with the next number.
+      if (error.code !== 11000 || !('sponsorNumber' in (error.keyPattern || {}))) throw error;
+    }
+  }
+  throw new Error('Could not assign a unique sponsor number');
+}
+
 /** The number the next sponsorship should get (a preview; the real one is taken on submit). */
 async function peekNumber(franchiseId) {
   const counter = await Counter.findOne({ _id: counterKey(franchiseId) }).setOptions({ bypassFranchise: true }).lean();
@@ -251,6 +281,15 @@ function parseTable(body) {
   return { values };
 }
 
+function parseAmount(value) {
+  // Number(), not parseFloat(): "5,00,000" must be rejected, not read as 5.
+  const raw = typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN;
+  const amount = round2(raw);
+  if (!Number.isFinite(raw) || amount < 1) return { error: 'Enter a sponsor amount of at least ₹1' };
+  if (amount > MAX_AMOUNT) return { error: 'That amount is too large — check the figure' };
+  return { amount };
+}
+
 /** Validate a visitor's sponsorship form; returns { values } or { error, field }. */
 function parseSponsor(body) {
   const name = cleanText(body.name, 120).replace(/\s+/g, ' ');
@@ -264,12 +303,22 @@ function parseSponsor(body) {
   if (country.length < 2) return { error: 'Select your country', field: 'country' };
   const city = cleanText(body.city, 80);
   if (city.length < 2) return { error: 'Enter your city', field: 'city' };
-  // Number(), not parseFloat(): "5,00,000" must be rejected, not read as 5.
-  const raw = typeof body.amount === 'number' || typeof body.amount === 'string' ? Number(body.amount) : NaN;
-  const amount = round2(raw);
-  if (!Number.isFinite(raw) || amount < 1) return { error: 'Enter a sponsor amount of at least ₹1', field: 'amount' };
-  if (amount > MAX_AMOUNT) return { error: 'That amount is too large — check the figure', field: 'amount' };
+  const { amount, error } = parseAmount(body.amount);
+  if (error) return { error, field: 'amount' };
   return { values: { name, mobile, email, country, city, amount } };
+}
+
+/** Validate an admin's offline entry (only the name and amount are needed); returns { values } or { error, field }. */
+function parseOffline(body) {
+  const name = cleanText(body.name, 120).replace(/\s+/g, ' ');
+  if (name.length < 2) return { error: "Enter the sponsor's name", field: 'name' };
+  const mobile = cleanText(body.mobile, 30).replace(/[\s()-]/g, '');
+  if (mobile && !MOBILE_PATTERN.test(mobile)) return { error: 'Enter a valid mobile number, or leave it blank', field: 'mobile' };
+  const { amount, error } = parseAmount(body.amount);
+  if (error) return { error, field: 'amount' };
+  const receivedOn = body.receivedOn ? new Date(body.receivedOn) : null;
+  if (receivedOn && Number.isNaN(receivedOn.getTime())) return { error: 'Enter a valid date received', field: 'receivedOn' };
+  return { values: { name, mobile, amount, receivedOn, note: cleanText(body.note, 300) } };
 }
 
 // ── Public ─────────────────────────────────────────────────────────────────
@@ -353,10 +402,6 @@ exports.sponsor = async (req, res) => {
     }
 
     const target = targetOf(table, row);
-    const cells = cellsOf(row);
-    const caseDetails = table.columns
-      .map((c) => ({ label: c.label, value: cells[c.key] || '' }))
-      .filter((c) => c.value);
 
     return await withCaseLock(String(row._id), async () => {
       const funding = fundingOf(target, (await pledgesByRow(franchise, row._id)).get(String(row._id)));
@@ -368,37 +413,25 @@ exports.sponsor = async (req, res) => {
         });
       }
 
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const sponsorNumber = await takeNumber(franchise);
-        try {
-          const doc = await Sponsorship.create({
-            ...parsed.values,
-            sponsorNumber,
-            row: row._id,
-            caseDetails,
-            status: 'new',
-            active: true,
-            ipAddress: String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim().slice(0, 64),
-            franchise,
-          });
-          return res.status(201).json({
-            success: true,
-            message: 'Thank you for sponsoring this case',
-            data: {
-              _id: String(doc._id), // lets "Pay now" link the payment to this pledge
-              sponsorNumber: doc.sponsorNumber,
-              name: doc.name,
-              amount: doc.amount,
-              rowId: String(row._id),
-              funding: fundingOf(target, { pledged: round2(funding.pledged + doc.amount), count: funding.sponsorCount + 1 }),
-            },
-          });
-        } catch (error) {
-          // Only a sponsorNumber clash (a counter reset behind saved numbers) is retried, with the next number.
-          if (error.code !== 11000 || !('sponsorNumber' in (error.keyPattern || {}))) throw error;
-        }
-      }
-      throw new Error('Could not assign a unique sponsor number');
+      const doc = await createNumbered(franchise, {
+        ...parsed.values,
+        row: row._id,
+        caseDetails: caseSnapshot(table, row),
+        status: 'new',
+        ipAddress: String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim().slice(0, 64),
+      });
+      return res.status(201).json({
+        success: true,
+        message: 'Thank you for sponsoring this case',
+        data: {
+          _id: String(doc._id), // lets "Pay now" link the payment to this pledge
+          sponsorNumber: doc.sponsorNumber,
+          name: doc.name,
+          amount: doc.amount,
+          rowId: String(row._id),
+          funding: fundingOf(target, { pledged: round2(funding.pledged + doc.amount), count: funding.sponsorCount + 1 }),
+        },
+      });
     });
   } catch (error) {
     if (error.code === 'CASE_BUSY') return busy(res);
@@ -410,25 +443,24 @@ exports.sponsor = async (req, res) => {
 // ── Admin ──────────────────────────────────────────────────────────────────
 
 /**
- * Admin: the table (saved or defaults) and the funding of every row that has
- * active sponsorships, with those sponsorships.
+ * Admin: the table (saved or defaults) and the funding of every row, with its
+ * active sponsorships.
  * GET /api/sponsor-cases
  */
 exports.getAdmin = async (req, res) => {
   try {
     const [saved, pledges] = await Promise.all([
       loadTable(req.franchiseId),
-      pledgesByRow(req.franchiseId, null, 'row sponsorNumber name status amount createdAt'),
+      pledgesByRow(req.franchiseId, null, 'row sponsorNumber name status amount source createdAt'),
     ]);
     const table = saved || defaultTable();
     const funding = {};
     for (const row of table.rows || []) {
       const entry = pledges.get(String(row._id));
-      if (!entry) continue;
       funding[String(row._id)] = {
         ...fundingOf(targetOf(table, row), entry),
-        sponsors: entry.sponsors.map((s) => ({
-          _id: s._id, sponsorNumber: s.sponsorNumber, name: s.name, status: s.status, amount: s.amount, createdAt: s.createdAt,
+        sponsors: (entry?.sponsors || []).map((s) => ({
+          _id: s._id, sponsorNumber: s.sponsorNumber, name: s.name, status: s.status, amount: s.amount, source: s.source, createdAt: s.createdAt,
         })),
       };
     }
@@ -501,7 +533,7 @@ function sponsorshipFilter(req) {
   const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
   if (q) {
     const rx = new RegExp(escapeRegex(q), 'i');
-    const or = [{ name: rx }, { mobile: rx }, { email: rx }, { city: rx }, { country: rx }, { 'caseDetails.value': rx }];
+    const or = [{ name: rx }, { mobile: rx }, { email: rx }, { city: rx }, { country: rx }, { note: rx }, { 'caseDetails.value': rx }];
     if (/^\d+$/.test(q)) or.push({ sponsorNumber: Number(q) });
     filter.$or = or;
   }
@@ -576,6 +608,86 @@ exports.exportSponsorships = async (req, res) => {
 };
 
 /**
+ * Admin: record money a sponsor paid for a case outside the gateway (cash,
+ * cheque, bank transfer). It is saved as a paid sponsorship, so it counts
+ * towards the case like any other and the website shows less left.
+ * POST /api/sponsor-cases/sponsorships/offline
+ */
+exports.addOffline = async (req, res) => {
+  try {
+    const body = req.body || {};
+    const parsed = parseOffline(body);
+    if (parsed.error) return res.status(400).json({ success: false, message: parsed.error, field: parsed.field });
+
+    const franchise = req.franchiseId || null;
+    const table = await loadTable(franchise);
+    const row = isId(body.rowId) && (table?.rows || []).find((r) => String(r._id) === body.rowId);
+    if (!row) return res.status(404).json({ success: false, message: 'This case is no longer in the table — reload the page' });
+
+    return await withCaseLock(String(row._id), async () => {
+      const funding = fundingOf(targetOf(table, row), (await pledgesByRow(franchise, row._id)).get(String(row._id)));
+      const problem = offlineProblem(funding, parsed.values.amount);
+      if (problem) return res.status(409).json({ success: false, message: problem, field: 'amount' });
+
+      const doc = await createNumbered(franchise, {
+        ...parsed.values,
+        source: 'offline',
+        row: row._id,
+        caseDetails: caseSnapshot(table, row),
+        status: 'paid',
+        handledBy: userId(req),
+      });
+      return res.status(201).json({ success: true, data: doc.toObject(), message: 'Offline payment added to the case' });
+    });
+  } catch (error) {
+    if (error.code === 'CASE_BUSY') return busy(res);
+    console.error('Add offline sponsorship error:', error);
+    res.status(500).json({ success: false, message: 'Failed to add the offline payment', error: error.message });
+  }
+};
+
+/**
+ * Admin: correct an offline entry. A larger amount needs room on the case.
+ * PUT /api/sponsor-cases/sponsorships/offline/:id
+ */
+exports.updateOffline = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const parsed = parseOffline(req.body || {});
+    if (parsed.error) return res.status(400).json({ success: false, message: parsed.error, field: parsed.field });
+    const scope = { _id: id, source: 'offline', ...buildFranchiseReadFilter(req) };
+    const found = isId(id) && await Sponsorship.findOne(scope).select('row').lean();
+    if (!found) return res.status(404).json({ success: false, message: 'Offline payment not found' });
+
+    return await withCaseLock(String(found.row), async () => {
+      const doc = await Sponsorship.findOne(scope); // as it is now that the lock is held
+      if (!doc) return res.status(404).json({ success: false, message: 'Offline payment not found' });
+
+      if (doc.active && parsed.values.amount > doc.amount) {
+        const table = await loadTable(doc.franchise);
+        const row = (table?.rows || []).find((r) => String(r._id) === String(doc.row));
+        const target = row ? targetOf(table, row) : null;
+        if (target != null) { // no amount, or no longer listed: nothing to go over
+          const entry = (await pledgesByRow(doc.franchise, doc.row)).get(String(doc.row));
+          const problem = offlineProblem(fundingOf(target, { ...entry, pledged: round2(entry.pledged - doc.amount) }), parsed.values.amount);
+          if (problem) return res.status(409).json({ success: false, message: problem, field: 'amount' });
+        }
+      }
+      doc.set(parsed.values);
+      const by = userId(req);
+      if (by) doc.handledBy = by;
+      await doc.save();
+      await doc.populate('handledBy', 'name');
+      return res.json({ success: true, data: doc.toObject(), message: 'Offline payment updated' });
+    });
+  } catch (error) {
+    if (error.code === 'CASE_BUSY') return busy(res);
+    console.error('Update offline sponsorship error:', error);
+    res.status(500).json({ success: false, message: 'Failed to update the offline payment', error: error.message });
+  }
+};
+
+/**
  * Admin: move a sponsorship along (new → contacted → paid) or cancel it.
  * Cancelling frees its amount on the case; reopening a cancelled one fails if
  * the case no longer has room for it (other sponsors have taken its share).
@@ -590,6 +702,10 @@ exports.updateSponsorship = async (req, res) => {
 
     const doc = await Sponsorship.findOne({ _id: id, ...buildFranchiseReadFilter(req) });
     if (!doc) return res.status(404).json({ success: false, message: 'Sponsorship not found' });
+    // An offline entry is money already received: it counts, or it is cancelled.
+    if (doc.source === 'offline' && !['paid', 'cancelled'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'An offline payment can only be Payment received or Cancelled' });
+    }
     const reopening = !doc.active && status !== 'cancelled';
     doc.status = status;
     doc.active = status !== 'cancelled';

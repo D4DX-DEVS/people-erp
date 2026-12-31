@@ -8,8 +8,12 @@ const franchisePlugin = require('../utils/franchisePlugin');
  * the case's amount. An admin cancelling (or deleting) one frees its share.
  */
 const STATUSES = ['new', 'contacted', 'paid', 'cancelled'];
+/** website = the sponsor form on /donate; offline = an admin recorded money received outside the gateway */
+const SOURCES = ['website', 'offline'];
+const fromWebsite = function () { return this.source !== 'offline'; };
 
 const sponsorshipSchema = new mongoose.Schema({
+  source: { type: String, enum: SOURCES, default: 'website' },
   // Per-franchise series from the atomic Counter, starting at 0
   sponsorNumber: { type: Number, required: true, min: 0 },
   // SponsorCaseTable.rows._id
@@ -22,10 +26,10 @@ const sponsorshipSchema = new mongoose.Schema({
     value: { type: String, default: '' }
   }],
   name: { type: String, required: true, trim: true, maxlength: 120 },
-  mobile: { type: String, required: true, trim: true, maxlength: 20 },
+  mobile: { type: String, required: fromWebsite, default: '', trim: true, maxlength: 20 },
   email: { type: String, default: '', trim: true, lowercase: true, maxlength: 160 }, // optional
-  country: { type: String, required: true, trim: true, maxlength: 80 },
-  city: { type: String, required: true, trim: true, maxlength: 80 },
+  country: { type: String, required: fromWebsite, default: '', trim: true, maxlength: 80 },
+  city: { type: String, required: fromWebsite, default: '', trim: true, maxlength: 80 },
   amount: { type: Number, required: true, min: 1 },
   status: { type: String, enum: STATUSES, default: 'new' },
   // status !== 'cancelled' — the pledges that count towards the case
@@ -39,6 +43,9 @@ const sponsorshipSchema = new mongoose.Schema({
     mode: String,
     paidAt: Date
   },
+  // Offline entries only: when the money came in, and an office-only note
+  receivedOn: { type: Date, default: null },
+  note: { type: String, default: '', trim: true, maxlength: 300 },
   ipAddress: { type: String, default: '' },
   handledBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
 }, {

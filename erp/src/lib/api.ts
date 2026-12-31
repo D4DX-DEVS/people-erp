@@ -1,6 +1,6 @@
 import type { DonatePage as DonatePageRecord, DonationCampaign, ManualContribution, ManualContributionInput, PublicDonatePage, PublicDonorsPage } from '@/types/donatePage';
 import type {
-  AdminSponsorCases, PublicSponsorCases, SponsorCaseTable, Sponsorship, SponsorshipInput, SponsorshipResult, SponsorshipStatus, SponsorshipsPage,
+  AdminSponsorCases, OfflineSponsorInput, PublicSponsorCases, SponsorCaseTable, Sponsorship, SponsorshipInput, SponsorshipResult, SponsorshipStatus, SponsorshipsPage,
 } from '@/types/sponsorCase';
 
 // API Base URL - must come from environment variable
@@ -2753,6 +2753,10 @@ export const sponsorCases = {
     });
     return apiClient.request<SponsorshipsPage>(`/sponsor-cases/sponsorships?${query.toString()}`);
   },
+  addOffline: (data: OfflineSponsorInput & { rowId: string }) =>
+    apiClient.request<Sponsorship>('/sponsor-cases/sponsorships/offline', { method: 'POST', body: JSON.stringify(data) }),
+  updateOffline: (id: string, data: OfflineSponsorInput) =>
+    apiClient.request<Sponsorship>(`/sponsor-cases/sponsorships/offline/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   updateSponsorship: (id: string, status: SponsorshipStatus) =>
     apiClient.request<Sponsorship>(`/sponsor-cases/sponsorships/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   removeSponsorship: (id: string) =>
